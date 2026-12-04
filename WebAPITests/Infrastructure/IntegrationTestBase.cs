@@ -102,8 +102,9 @@ public abstract class IntegrationTestBase : IClassFixture<CustomWebApplicationFa
     }
 
     // ✅ Хелпер: подтверждение email (напрямую в БД)
-    // Эндпоинт /api/auth/confirm-email защищён [Authorize], поэтому в тестах
-    // подтверждаем через доменную логику, используя выданный при регистрации токен.
+    // Эндпоинт /api/auth/confirm-email теперь анонимный, но возвращает 302 на
+    // фронтенд. Здесь подтверждаем через доменную логику, чтобы не зависеть от
+    // редиректов; сам эндпоинт покрыт ConfirmEmailTests.
     protected async Task ConfirmEmailViaApiAsync(string email)
     {
         using var scope = Factory.Services.CreateScope();

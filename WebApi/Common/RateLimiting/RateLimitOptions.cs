@@ -56,6 +56,13 @@ public class RateLimitOptions
         PermitLimit = 1,
         WindowSeconds = 300
     };
+
+    /// <summary>GET /api/auth/confirm-email (переход по ссылке из письма)</summary>
+    public RateLimitPolicyOptions ConfirmEmail { get; set; } = new()
+    {
+        PermitLimit = 10,
+        WindowSeconds = 900
+    };
 }
 
 public class RateLimitPolicyOptions

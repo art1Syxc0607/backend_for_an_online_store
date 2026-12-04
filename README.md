@@ -414,7 +414,7 @@ docker compose down -v       # остановить и удалить данны
 | `POST` | `/change-password` | аноним | Запрос кода сброса пароля на email |
 | `POST` | `/reset-password` | аноним | Сброс пароля по коду |
 | `GET` | `/profile` | `[Authorize]` | Профиль текущего пользователя |
-| `GET` | `/confirm-email` | `[Authorize]` | Подтверждение email по `userId` + `token` |
+| `GET` | `/confirm-email` | аноним | Подтверждение email по `userId` + `token`; редирект на `{App:FrontendUrl}/email-confirmed?status=...` |
 | `GET` | `/resend-confirmation-email` | `[Authorize]` | Повторная отправка письма |
 
 ### Корзина — `/api/cart` (`[Authorize]`)
@@ -585,16 +585,20 @@ dotnet test WebAPITests --filter "FullyQualifiedName~AuthFlowTests"
   Файлы раздаются из `wwwroot` через `UseStaticFiles`. Это позволяет stored XSS —
   в продакшене нужен белый список расширений, проверка сигнатур, `nosniff`/CSP и отдельный
   домен для uploads.
-- **Rate limiting не настроен** — `login`, `register`, сброс пароля и `/api/agent/chat`
-  не ограничены. Атрибут `[EnableRateLimiting]` в `UserController` закомментирован.
+- **Rate limiting покрывает auth-эндпоинты и общий флуд** — `login`, `register`, сброс
+  пароля, подтверждение/повторная отправка email и глобальные 600/мин на IP
+  (`WebApi/Common/RateLimiting`). Не ограничены: `/api/agent/chat`, загрузка файлов,
+  `checkout`/создание заказа — это следующие кандидаты на отдельные политики.
 - **JWT живёт 1 месяц** (`JwtService`), refresh-токенов и отзыва нет; сброс пароля не
   инвалидирует выданные токены. `AuthResponseDto.ExpiresIn` при этом равен `AddHours(1)`.
 - **Ссылки в письмах** строятся из `Request.Host` (`UserController`, `OrderController`,
   `CartController`) при `UseForwardedHeaders` с очищенными `KnownProxies` — возможна
-  подмена хоста в письмах (сброс пароля, подтверждение email). Надёжнее использовать
-  `App:BaseUrl` из конфигурации.
-- `GET /api/auth/confirm-email` помечен `[Authorize]`, поэтому переход по ссылке из
-  письма в браузере возвращает `401`. Нужен анонимный эндпоинт или редирект на SPA.
+  подмена хоста в письмах (сброс пароля, подтверждение email). Для писем подтверждения
+  email можно задать явный `App:PublicApiUrl`; остальным письмам он пока не передаётся.
+- `GET /api/auth/confirm-email` анонимный и после подтверждения редиректит на
+  `App:FrontendUrl` (`/email-confirmed?status=success|already-confirmed|invalid`);
+  если `FrontendUrl` пуст — отдаётся HTML-страница. Секретом остаётся одноразовый
+  токен с истечением 24 часа.
 - `UnauthorizedAccessException` (System) не маппится в `ExceptionHandlingMiddleware` —
   в ряде сценариев клиент получает `500` вместо `403`.
 

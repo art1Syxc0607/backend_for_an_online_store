@@ -43,7 +43,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["RateLimiting:Enabled"] = "false"
+                ["RateLimiting:Enabled"] = "false",
+                // Тесты проверяют редирект после подтверждения email.
+                ["App:FrontendUrl"] = "http://localhost:5173"
             });
         });
 

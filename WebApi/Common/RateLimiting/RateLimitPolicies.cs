@@ -12,4 +12,5 @@ public static class RateLimitPolicies
     public const string AuthRequestReset = "auth-request-reset";
     public const string AuthSubmitReset = "auth-submit-reset";
     public const string EmailResend = "email-resend";
+    public const string EmailConfirm = "email-confirm";
 }

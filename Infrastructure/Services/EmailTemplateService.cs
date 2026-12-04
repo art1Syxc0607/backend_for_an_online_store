@@ -31,10 +31,26 @@ public class EmailTemplateService : IEmailTemplateService
             defaultValue: 30);
     }
 
+    /// <summary>
+    /// Публичный адрес API для ссылок в письмах. В dev/докере он совпадает
+    /// с адресом запроса, но за прокси Request.Host может быть внутренним,
+    /// поэтому при необходимости задаётся явно через App:PublicApiUrl.
+    /// </summary>
+    private string ResolveApiBaseUrl(string fallbackBaseUrl)
+    {
+        var publicApiUrl = _configuration["App:PublicApiUrl"];
+
+        return string.IsNullOrWhiteSpace(publicApiUrl)
+            ? fallbackBaseUrl.TrimEnd('/')
+            : publicApiUrl.TrimEnd('/');
+    }
+
     public EmailDto CreateRegisterNotificationEmail(User user, string token, string baseUrl, string? returnUrl = null)
     {
 
-        var confirmationUrl = $"{baseUrl}/api/auth/confirm-email?token={token}&userId={user.Id}";
+        var confirmationUrl =
+            $"{ResolveApiBaseUrl(baseUrl)}/api/auth/confirm-email" +
+            $"?token={Uri.EscapeDataString(token)}&userId={user.Id}";
 
         return new EmailDto
         {
@@ -1342,8 +1358,11 @@ public class EmailTemplateService : IEmailTemplateService
 
     public EmailDto ResendEmailConfirmation(User user, string token, string baseUrl)
     {
-        var confirmationUrl = $"{baseUrl}/api/auth/confirm-email?token={token}&userId={user.Id}";
-        var supportUrl = $"{baseUrl}/api/auth/support";
+        var apiBaseUrl = ResolveApiBaseUrl(baseUrl);
+        var confirmationUrl =
+            $"{apiBaseUrl}/api/auth/confirm-email" +
+            $"?token={Uri.EscapeDataString(token)}&userId={user.Id}";
+        var supportUrl = $"{apiBaseUrl}/api/auth/support";
 
         var subject = "📧 Подтверждение email (повторное письмо)";
         var body = $@"

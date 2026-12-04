@@ -3,6 +3,7 @@ import App from './App'
 import ProductsPage from '@/features/products/pages/ProductsPage'
 import ProductDetailsPage from '@/features/products/pages/ProductDetailsPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
+import EmailConfirmedPage from '@/features/auth/pages/EmailConfirmedPage'
 import ProfilePage from '@/features/auth/pages/ProfilePage'
 import NotFound from '@/shared/ui/NotFound'
 import CheckoutPage from '@/features/checkout/pages/CheckoutPage'
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
             { index: true, element: <ProductsPage /> },
             { path: 'products/:id', element: <ProductDetailsPage /> },
             { path: 'login', element: <LoginPage /> },
+            { path: 'email-confirmed', element: <EmailConfirmedPage /> },
             { path: 'profile', element: <ProfilePage /> },
             { path: '*', element: <NotFound /> },
             { path: 'checkout', element: <CheckoutPage /> },

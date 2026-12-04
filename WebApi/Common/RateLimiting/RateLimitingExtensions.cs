@@ -68,6 +68,11 @@ public static class RateLimitingExtensions
             // не мог спамить письмами, и при этом соседние пользователи не страдали.
             options.AddPolicy(RateLimitPolicies.EmailResend, context =>
                 SlidingWindow(context, RateLimitPolicies.EmailResend, o => o.ResendEmail, UserOrIpKey(context)));
+
+            // Подтверждение email открывается по ссылке из письма без JWT,
+            // поэтому ключ по IP: защита от перебора и лишних запросов в БД.
+            options.AddPolicy(RateLimitPolicies.EmailConfirm, context =>
+                SlidingWindow(context, RateLimitPolicies.EmailConfirm, o => o.ConfirmEmail));
         });
 
         return services;
@@ -117,6 +122,7 @@ public static class RateLimitingExtensions
             RateLimitPolicies.AuthRequestReset => options.RequestReset,
             RateLimitPolicies.AuthSubmitReset => options.SubmitReset,
             RateLimitPolicies.EmailResend => options.ResendEmail,
+            RateLimitPolicies.EmailConfirm => options.ConfirmEmail,
             _ => options.Global
         };
 

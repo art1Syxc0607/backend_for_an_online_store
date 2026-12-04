@@ -199,6 +199,7 @@ docker logs --tail 100 online-store-api-1
 | `auth-request-reset` | `POST /api/auth/change-password` | 3/15 мин | IP |
 | `auth-submit-reset` | `POST /api/auth/reset-password` | 10/15 мин | IP |
 | `email-resend` | `GET /api/auth/resend-confirmation-email` | 1/5 мин | userId |
+| `email-confirm` | `GET /api/auth/confirm-email` | 10/15 мин | IP |
 | global | весь API | 600/мин | IP |
 
 При превышении: `429`, заголовок `Retry-After` (секунды) и тело в формате
