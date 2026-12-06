@@ -1,5 +1,4 @@
 ﻿using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Domain.Entities;
 using Domain.Exceptions;
 using MediatR;
@@ -44,15 +43,11 @@ public class RemoveReviewResponseHandler : IRequestHandler<RemoveReviewResponseC
         }
         catch (Exception ex)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
             _logger.LogWarning(ex, "Conflict removing response from review {ReviewId}", review.Id);
             throw;
         }
 
-        // 6. ✅ Указываем префиксы для инвалидации
-        command.AddCachePrefix(CacheKeys.ReviewsForProduct(review.ProductId));
-        command.AddCachePrefix(CacheKeys.Product(review.ProductId));
-        command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
         _logger.LogInformation(
            "Admin {AdminId} removed response from review {ReviewId}",

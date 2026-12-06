@@ -14,10 +14,5 @@ public class DeleteFilesCommand : IRequest<DeleteFilesResponseDto>, ICacheInvali
     public int ProductId { get; init; }
     public List<string> FileUrls { get; init; } = new(); // список URL для удаления
 
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

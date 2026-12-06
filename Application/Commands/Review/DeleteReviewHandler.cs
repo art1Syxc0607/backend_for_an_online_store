@@ -1,5 +1,4 @@
 using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Domain.Exceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -56,7 +55,6 @@ public class DeleteReviewHandler : IRequestHandler<DeleteReviewCommand>
             }
 
             // 3. Запоминаем данные до удаления
-            var productId = review.ProductId;
             var fileUrls = review._imageUrls
                 .Concat(review._videoUrls)
                 .Distinct()
@@ -67,12 +65,8 @@ public class DeleteReviewHandler : IRequestHandler<DeleteReviewCommand>
             await _unitOfWork.SaveChangesAsync(ct);
             await _unitOfWork.CommitTransactionAsync(ct);
 
-            // 5. Инвалидируем кэш
-            command.AddCachePrefix(CacheKeys.ReviewsForProduct(productId));
-            command.AddCachePrefix(CacheKeys.Product(productId));
-            command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
-            // 6. Только после успешного коммита удаляем физические файлы.
+            // Только после успешного коммита удаляем физические файлы.
             //    Ошибка удаления файла не должна откатывать уже удалённый отзыв.
             await TryDeleteFilesAsync(fileUrls, ct);
 

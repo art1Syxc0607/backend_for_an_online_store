@@ -15,6 +15,7 @@ public class UploadReviewFilesCommandValidator : AbstractValidator<UploadReviewF
             .GreaterThan(0).WithMessage("User ID is required");
 
         RuleFor(x => x.Files)
+            .Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("Files are required")
             .Must(files => files.Count > 0).WithMessage("At least one file is required")
             .Must(files => files.Count <= AllowedFileTypes.MaxFiles)

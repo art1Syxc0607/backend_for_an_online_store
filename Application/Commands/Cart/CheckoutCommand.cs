@@ -13,11 +13,5 @@ public class CheckoutCommand : IRequest<int>, ICacheInvalidatingCommand // Id of
     [Required]
     public string BaseUrl { get; init; }
 
-
-    // ✅ Инвалидируем популярные товары (изменились продажи)
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

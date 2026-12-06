@@ -98,7 +98,7 @@ export default function ProductDetailsPage() {
                     <div className="flex items-center gap-2 mb-4">
                         <StarRating rating={product.averageRating} size="md" showValue />
                         <span className="text-gray-500 text-sm">
-                            ({product.reviewCount} отзывов)
+                            ({product.countOfReviews} отзывов)
                         </span>
                     </div>
 
@@ -159,9 +159,9 @@ export default function ProductDetailsPage() {
                     )}
 
                     {/* Покупки */}
-                    {product.totalPurchases > 0 && (
+                    {product.amountOfPaid > 0 && (
                         <div className="mt-4 text-sm text-gray-500">
-                            🛒 Куплено: {product.totalPurchases} раз
+                            🛒 Куплено: {product.amountOfPaid} шт.
                         </div>
                     )}
                 </div>
@@ -169,7 +169,7 @@ export default function ProductDetailsPage() {
 
             {/* Отзывы */}
             <div className="mt-12">
-                <h2 className="text-2xl font-bold mb-4">Отзывы ({product.reviewCount})</h2>
+                <h2 className="text-2xl font-bold mb-4">Отзывы ({product.countOfReviews})</h2>
 
                 {/* ✅ Форма добавления отзыва */}
                 <AddReviewForm productId={productId} />

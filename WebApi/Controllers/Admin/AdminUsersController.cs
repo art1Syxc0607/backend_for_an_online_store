@@ -36,7 +36,8 @@ public class AdminUsersController : ControllerBase
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] SortUserBy sortBy = SortUserBy.CreatedAt,
-        [FromQuery] bool sortDesc = true)
+        [FromQuery] bool sortDesc = true,
+        CancellationToken ct = default)
     {
         var query = new GetAllUsersQuery
         {
@@ -52,14 +53,14 @@ public class AdminUsersController : ControllerBase
             }
         };
 
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
         return Ok(result);
     }
 
     [HttpGet("{userId}")]
-    public async Task<ActionResult<AdminUserDetailDto>> GetUserById(int userId)
+    public async Task<ActionResult<AdminUserDetailDto>> GetUserById(int userId, CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetAdminUserByIdQuery { UserId = userId });
+        var result = await _mediator.Send(new GetAdminUserByIdQuery { UserId = userId }, ct);
 
         if (result == null)
             return NotFound();
@@ -68,7 +69,7 @@ public class AdminUsersController : ControllerBase
     }
 
     [HttpPost("{userId}/promote")]
-    public async Task<IActionResult> PromoteToAdmin(int userId)
+    public async Task<IActionResult> PromoteToAdmin(int userId, CancellationToken ct)
     {
         var command = new PromoteToAdminCommand
         {
@@ -76,12 +77,12 @@ public class AdminUsersController : ControllerBase
             AdminId = GetCurrentUserId()
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
         return NoContent();
     }
 
     [HttpPost("{userId}/demote")]
-    public async Task<IActionResult> DemoteFromAdmin(int userId)
+    public async Task<IActionResult> DemoteFromAdmin(int userId, CancellationToken ct)
     {
         var command = new DemoteFromAdminCommand
         {
@@ -89,7 +90,7 @@ public class AdminUsersController : ControllerBase
             AdminId = GetCurrentUserId()
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
         return NoContent();
     }
 

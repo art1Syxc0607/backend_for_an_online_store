@@ -23,7 +23,7 @@ public class FavoritesController : ControllerBase
     /// Добавить товар в избранное.
     /// </summary>
     [HttpPost("{productId}")]
-    public async Task<IActionResult> AddToFavorites(int productId)
+    public async Task<IActionResult> AddToFavorites(int productId, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
 
@@ -33,7 +33,7 @@ public class FavoritesController : ControllerBase
             ProductId = productId,
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }
@@ -42,7 +42,7 @@ public class FavoritesController : ControllerBase
     /// Удалить товар из избранного.
     /// </summary>
     [HttpDelete("{productId}")]
-    public async Task<IActionResult> RemoveFromFavorites(int productId)
+    public async Task<IActionResult> RemoveFromFavorites(int productId, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
 
@@ -52,7 +52,7 @@ public class FavoritesController : ControllerBase
             ProductId = productId,
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }
@@ -63,7 +63,8 @@ public class FavoritesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<Application.Common.PagedResult<FavoriteDto>>> GetFavorites(
         [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
     {
         var userId = GetCurrentUserId();
 
@@ -74,7 +75,7 @@ public class FavoritesController : ControllerBase
             PageSize = pageSize,
         };
 
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
 
         return Ok(result);
     }
@@ -83,7 +84,7 @@ public class FavoritesController : ControllerBase
     /// Проверить, добавлен ли товар в избранное текущим пользователем.
     /// </summary>
     [HttpGet("{productId}/check")]
-    public async Task<ActionResult<IsFavoritedDto>> IsFavorited(int productId)
+    public async Task<ActionResult<IsFavoritedDto>> IsFavorited(int productId, CancellationToken ct)
     {
         var userId = GetCurrentUserId();
 
@@ -93,7 +94,7 @@ public class FavoritesController : ControllerBase
             ProductId = productId,
         };
 
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
 
         return Ok(new IsFavoritedDto { IsFavorited = result });
     }

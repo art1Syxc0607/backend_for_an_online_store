@@ -1,6 +1,5 @@
 ﻿using Application.DTOs.Order;
 using Application.Interfaces;
-using Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
 using MediatR;
@@ -114,12 +113,19 @@ public class ConfirmPaymentHandler : IRequestHandler<ConfirmPaymentCommand, Paym
 
         var externalTransactionId = result.TransactionId ?? command.PaymentIntentId;
 
-        // 5. Короткая транзакция: блокируем платёж, заказ и товары, затем
+        // 5. Короткая транзакция: блокируем заказ, платёж и товары, затем
         //    переводим их в Paid одной атомарной операцией.
         await _unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
+            var order = await _orderRepository.GetOrderForUpdateAsync(payment.OrderId, ct);
+            if (order == null)
+                throw new DomainException("Order not found");
+
+            if (order.UserId != command.UserId)
+                throw new UnauthorizedAccessException("This order doesn't belong to you");
+
             var lockedPayment = await _paymentRepository
                 .GetByTransactionIdForUpdateAsync(command.PaymentIntentId, ct);
 
@@ -142,29 +148,11 @@ public class ConfirmPaymentHandler : IRequestHandler<ConfirmPaymentCommand, Paym
                 throw new DomainException(
                     $"Cannot confirm payment in status '{lockedPayment.Status}'.");
 
-            var order = await _orderRepository.GetOrderForUpdateAsync(lockedPayment.OrderId, ct);
-            if (order == null)
-                throw new DomainException("Order not found");
-
-            if (order.UserId != command.UserId)
-                throw new UnauthorizedAccessException("This order doesn't belong to you");
-
             if (order.Status != OrderStatus.Pending)
                 throw new DomainException(
                     $"Cannot pay for an order in status '{order.Status}'.");
 
-            var productIds = order.Items
-                .Select(i => i.ProductId)
-                .Distinct()
-                .OrderBy(id => id)
-                .ToList();
-
-            var products = await _productRepository.GetByIdsForUpdateAsync(productIds, ct);
-            if (products.Count != productIds.Count)
-                throw new DomainException("Some products from the order were not found");
-
-            lockedPayment.MarkAsPaid(externalTransactionId);
-            order.MarkAsPaid();
+            await PaymentCompletion.ApplyAsync(order, lockedPayment, externalTransactionId, _productRepository, ct);
 
             await _unitOfWork.SaveChangesAsync(ct);
             await _unitOfWork.CommitTransactionAsync(ct);

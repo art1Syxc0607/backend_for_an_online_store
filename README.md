@@ -12,6 +12,14 @@ AI-ассистент по каталогу.
 
 ---
 
+## Попробовать магазин локально
+
+1. Скопируйте `.env.example` в `.env`. Задайте свои `DB_PASSWORD`, `ADMIN_PASSWORD` и случайный `JWT__KEY` длиной от 32 байт. Для локального демо установите `Demo__Enabled=true` и оставьте `DOMAIN=localhost`.
+2. Запустите `docker compose up -d --build` и откройте [магазин](https://localhost). Для локального HTTPS браузер может попросить подтвердить доверие сертификату Caddy.
+3. Войдите как **demo@example.test** с паролем **DemoStore123!**. У покупателя уже подтверждена почта. Добавьте товар в корзину, оформите заказ и нажмите **Демо-оплата**. Заказ получит статус «Оплачен», который виден и в истории. Деньги не списываются.
+
+Для просмотра админки войдите как `admin@store.com` со своим `ADMIN_PASSWORD`. Пароль применяется только при создании администратора. Если база сохранилась с предыдущей версии, смените старый пароль через восстановление доступа. Флаг демо управляет созданием покупателя: отключение флага не удаляет существующий аккаунт и его заказы. Для публичного стенда используйте отдельную базу с выключенным деморежимом.
+
 ## Содержание
 
 - [Стек](#стек)
@@ -230,6 +238,7 @@ PowerShell:
 
 ```powershell
 $env:DB_PASSWORD  = 'ваш-пароль-postgres'
+$env:ADMIN_PASSWORD = 'ваш-пароль-администратора'
 $env:JWT__KEY     = 'случайная-строка-минимум-32-байта'
 ```
 
@@ -280,7 +289,7 @@ dotnet run --project WebApi --launch-profile https
 
 При старте выполняется seed:
 
-- администратор `admin@store.com` / `Admin123!`;
+- администратор `admin@store.com` с паролем из `ADMIN_PASSWORD`;
 - категории;
 - 1000 демо-товаров (проверка по количеству, без advisory-блокировки — см.
   [Известные ограничения](#известные-ограничения)).
@@ -316,6 +325,8 @@ npm run preview
 | Переменная | Обязательна | Назначение |
 |---|---|---|
 | `DB_PASSWORD` | да | Пароль PostgreSQL; дописывается к connection string |
+| `ADMIN_PASSWORD` | при создании администратора | Начальный пароль для `admin@store.com` |
+| `Demo__Enabled` | нет | При `true` создаёт подтверждённого демопокупателя |
 | `JWT__KEY` | да | Ключ подписи JWT, ≥ 32 байт |
 | `JWT__ISSUER` | нет | Issuer токена (по умолчанию `MyAuthServer`) |
 | `JWT__AUDIENCE` | нет | Audience токена (по умолчанию `MyAuthClient`) |
@@ -348,7 +359,7 @@ npm run preview
 
 ```powershell
 Copy-Item .env.example .env
-# заполните DB_PASSWORD, JWT__KEY и при необходимости остальное
+# заполните DB_PASSWORD, JWT__KEY и ADMIN_PASSWORD
 docker compose up -d --build
 docker compose ps            # api/web/db должны стать healthy
 ```
@@ -437,6 +448,7 @@ docker compose down -v       # остановить и удалить данны
 | `POST` | `/` | Создать заказ |
 | `POST` | `/initiate` | Инициировать оплату |
 | `POST` | `/confirm` | Подтвердить оплату |
+| `POST` | `/{orderId}/demo-pay` | Оплатить заказ в деморежиме одним запросом |
 | `POST` | `/receive/{orderId}` | Подтвердить получение |
 | `PUT` | `/Cancel` | Отменить заказ |
 
@@ -545,7 +557,7 @@ dotnet ef migrations has-pending-model-changes --project Infrastructure --startu
 | `ExpiredOrdersCleanupTask` | Отмена неоплаченных заказов и возврат остатков |
 | `PasswordResetCodesCleanupTask` | Удаление просроченных кодов сброса |
 | `ExpiredAgentConversationsCleanupTask` | Удаление старых диалогов гостя |
-| `IMemoryCache` + `CachingBehavior` | Кэширование запросов (`ICacheableQuery`) и инвалидация (`ICacheInvalidateCommand`) |
+| `IMemoryCache` + `CachingBehavior` | Запрос фиксирует версию группы товаров, категорий или отзывов перед чтением БД. После успешной команды `CacheInvalidationBehavior` обновляет затронутые версии. Старые записи истекают по TTL. Версии действуют внутри одного процесса API. |
 
 ---
 

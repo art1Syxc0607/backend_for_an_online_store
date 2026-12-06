@@ -1,20 +1,22 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
+﻿
 namespace Application.Interfaces.Caching;
 
 /// <summary>
-/// Маркер: команда инвалидирует указанные префиксы кэша
-/// после успешного выполнения.
+/// Маркер: запрос поддерживает кэширование.
+/// Pipeline автоматически кэширует результат.
 /// </summary>
-public interface ICacheInvalidatingCommand
+public interface ICacheableQuery
 {
+    CacheGroup Group { get; }
+
     /// <summary>
-    /// Префиксы ключей для инвалидации.
-    /// Например: "products:", "products:popular:"
+    /// Уникальный ключ кэша. Должен включать все параметры,
+    /// влияющие на результат.
     /// </summary>
-    IEnumerable<string> CachePrefixesToInvalidate { get; }
+    string CacheKey { get; }
+
+    /// <summary>
+    /// TTL. Если null — используется дефолт (10 минут).
+    /// </summary>
+    TimeSpan? CacheDuration { get; }
 }

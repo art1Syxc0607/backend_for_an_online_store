@@ -11,8 +11,8 @@ export interface ProductDto {
     imageUrls: string[]
     videoUrls: string[]
     averageRating: number
-    reviewCount: number
-    totalPurchases: number
+    countOfReviews: number
+    amountOfPaid: number
     createdAt: string
     updatedAt?: string
 }
@@ -30,6 +30,9 @@ export interface PopularProductDto {
     categoryId?: number
     createdAt: string
     updatedAt?: string
+
+    averageRating: number
+    reviewCount: number
 
     // ✅ Статистика за период
     totalPurchases: number

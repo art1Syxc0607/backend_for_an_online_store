@@ -256,6 +256,43 @@ public class ConcurrencyTests : IntegrationTestBase
     // P0: Payment confirmation races
     // =====================================================================
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DemoPay_WhenTwoRequestsRace_PaysExactlyOnce(bool hasPendingPayment)
+    {
+        var productId = await CreateProductAsync("Demo payment product", price: 100m, stock: 5);
+        using var client = await CreateUserClientAsync("demo-payment@example.com", "Test123!@#", "Buyer");
+        var orderId = await CreateOrderViaApiAsync(client, productId, quantity: 2);
+        var pendingId = hasPendingPayment ? await InitiatePaymentViaApiAsync(client, orderId) : null;
+        var path = $"/api/order/{orderId}/demo-pay";
+
+        var responses = await RunConcurrently(
+            () => client.PostAsync(path, null),
+            () => client.PostAsync(path, null));
+
+        var payment = await QueryDbAsync(db => db.Payments.SingleAsync(p => p.OrderId == orderId));
+        foreach (var response in responses)
+        {
+            using (response)
+            {
+                response.StatusCode.Should().Be(HttpStatusCode.OK);
+                var confirmation = await response.Content.ReadFromJsonAsync<PaymentConfirmation>();
+                confirmation!.Success.Should().BeTrue();
+                confirmation.TransactionId.Should().Be(payment.TransactionId);
+            }
+        }
+
+        if (hasPendingPayment)
+            payment.TransactionId.Should().Be(pendingId);
+        payment.Status.Should().Be(PaymentStatus.Paid);
+        payment.Amount.Should().Be(200m);
+        (await GetOrderFromDbAsync(orderId))!.Status.Should().Be(OrderStatus.Paid);
+        var product = await GetProductFromDbAsync(productId);
+        product!.ReservedQuantity.Should().Be(0);
+        product.StockQuantity.Should().Be(3);
+    }
+
     [Fact]
     public async Task ConfirmPayment_WhenTwoRequestsRace_IsIdempotent()
     {

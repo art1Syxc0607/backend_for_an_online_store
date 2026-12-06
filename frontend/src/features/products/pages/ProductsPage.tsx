@@ -67,7 +67,7 @@ export default function ProductsPage() {
                         {isFiltered ? 'Результаты поиска' : 'Популярные товары'}
                     </h1>
                     <p className="text-gray-500 text-sm mt-1">
-                        {isFiltered ? `Найдено: ${totalCount}` : `За 2 недели: ${totalCount}`}
+                        {isFiltered ? `Найдено: ${totalCount}` : `В каталоге: ${totalCount}`}
                     </p>
                 </div>
                 <div className="flex gap-2">

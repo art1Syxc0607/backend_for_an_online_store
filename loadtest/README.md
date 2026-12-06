@@ -31,7 +31,7 @@ loadtest/
 - k6. Если `k6` не в PATH, скрипты найдут его в
   `%LOCALAPPDATA%\Programs\k6\**\k6.exe`.
   Установка: `winget install k6.k6` или zip с https://github.com/grafana/k6/releases.
-- В `.env` в корне репозитория должны быть `DB_PASSWORD` и `JWT_KEY` (или `JWT__KEY`).
+- В `.env` в корне репозитория должны быть `DB_PASSWORD` и `JWT_KEY` (или `JWT__KEY`). Для первого запуска на новой базе задайте также `ADMIN_PASSWORD`.
 
 ## 2. Поднять стенд
 

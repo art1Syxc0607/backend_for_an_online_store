@@ -12,10 +12,5 @@ public class DeleteProductCommand : IRequest, ICacheInvalidatingCommand
 {
     public int Id { get; set; }
 
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products, CacheGroup.Reviews];
 }

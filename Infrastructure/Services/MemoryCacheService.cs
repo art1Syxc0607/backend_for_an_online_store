@@ -1,78 +1,21 @@
 ﻿using System.Collections.Concurrent;
 using Application.Interfaces;
+using Application.Interfaces.Caching;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging;
 
-public class MemoryCacheService : ICacheService
+public class MemoryCacheService(IMemoryCache cache) : ICacheService
 {
-    private readonly IMemoryCache _cache;
-    private readonly ConcurrentDictionary<string, byte> _keys = new();  // ✅
-    private readonly ILogger<MemoryCacheService> _logger;
+    private readonly ConcurrentDictionary<CacheGroup, long> _versions = new();
 
-    public MemoryCacheService(
-        IMemoryCache cache,
-        ILogger<MemoryCacheService> logger)
-    {
-        _cache = cache;
-        _logger = logger;
-    }
+    public VersionedCacheKey CaptureKey(CacheGroup group, string key)
+        => new(group, _versions.GetOrAdd(group, 0), key);
 
-    // ✅ Без lock — IMemoryCache потокобезопасен
-    public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
-    {
-        _cache.TryGetValue(key, out T? value);
-        return Task.FromResult(value);
-    }
+    public bool TryGet<T>(VersionedCacheKey key, out T? value)
+        => cache.TryGetValue(key, out value);
 
-    // ✅ Без lock для _cache, ConcurrentDictionary для _keys
-    public Task SetAsync<T>(
-        string key,
-        T value,
-        TimeSpan? expiration = null,
-        CancellationToken ct = default)
-    {
-        var options = new MemoryCacheEntryOptions
-        {
-            AbsoluteExpirationRelativeToNow = expiration ?? TimeSpan.FromMinutes(10)
-        };
+    public void Set<T>(VersionedCacheKey key, T value, TimeSpan duration)
+        => cache.Set(key, value, duration);
 
-        // ✅ Автоочистка _keys
-        options.RegisterPostEvictionCallback((k, v, reason, state) =>
-        {
-            _keys.TryRemove(k.ToString()!, out _);
-        });
-
-        _cache.Set(key, value, options);  // ✅ потокобезопасно
-        _keys.TryAdd(key, 0);              // ✅ потокобезопасно
-
-        return Task.CompletedTask;
-    }
-
-    // ✅ Без lock
-    public Task RemoveAsync(string key, CancellationToken ct = default)
-    {
-        _cache.Remove(key);              // ✅ потокобезопасно
-        _keys.TryRemove(key, out _);     // ✅ потокобезопасно
-        return Task.CompletedTask;
-    }
-
-    // ✅ Без lock — ConcurrentDictionary потокобезопасен
-    public Task RemoveByPrefix(string prefix, CancellationToken ct = default)
-    {
-        var keysToRemove = _keys.Keys
-            .Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
-            .ToList();
-
-        foreach (var key in keysToRemove)
-        {
-            _cache.Remove(key);          // ✅ потокобезопасно
-            _keys.TryRemove(key, out _); // ✅ потокобезопасно
-        }
-
-        _logger.LogInformation(
-            "Removed {Count} cache keys with prefix {Prefix}",
-            keysToRemove.Count, prefix);
-
-        return Task.CompletedTask;
-    }
+    public void Invalidate(CacheGroup group)
+        => _versions.AddOrUpdate(group, 1, static (_, version) => version + 1);
 }

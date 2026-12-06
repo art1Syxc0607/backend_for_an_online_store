@@ -66,7 +66,7 @@ public class ShopTools
 
             return sb.ToString();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.LogError(ex, "ShopTools: Failed to get all products");
             return "Не удалось получить список товаров. Попробуйте позже.";
@@ -87,30 +87,28 @@ public class ShopTools
             using var scope = _scopeFactory.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IProductRepository>();
 
-            var products = await repo.GetProductsFilter(
-                SearchText: searchText,
-                ct: ct
-            );
+            const int MaxSearchResults = 20;
+            var products = await repo.SearchProductsAsync(searchText, MaxSearchResults, ct);
 
             _logger.LogInformation(
                 "ShopTools: SearchProductsAsync('{Query}') returned {Count} products",
-                searchText, products.Items.Count);
+                searchText, products.Count);
 
-            if (!products.Items.Any())
+            if (products.Count == 0)
                 return $"Товары по запросу '{searchText}' не найдены.";
 
             var sb = new StringBuilder();
-            sb.AppendLine($"Найдено товаров по запросу '{searchText}': {products.Items.Count}");
+            sb.AppendLine($"Показано товаров по запросу '{searchText}': {products.Count}");
             sb.AppendLine();
 
-            foreach (var p in products.Items)
+            foreach (var p in products)
             {
                 sb.AppendLine($"- {p.Name} — {p.Price:C} (в наличии: {p.AvailableQuantity})");
             }
 
             return sb.ToString();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.LogError(ex,
                 "ShopTools: Failed to search products with query '{Query}'", searchText);
@@ -145,7 +143,7 @@ public class ShopTools
 
             return sb.ToString();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.LogError(ex,
                 "ShopTools: Failed to get product {ProductId}", productId);
@@ -172,7 +170,7 @@ public class ShopTools
 
             return string.Join("\n", categories.Select(c => $"- {c.Name}"));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.LogError(ex, "ShopTools: Failed to get categories");
             return "Не удалось получить список категорий.";

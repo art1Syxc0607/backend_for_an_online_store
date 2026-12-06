@@ -1,6 +1,5 @@
 ﻿using Application.DTOs.Product;
 using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Domain.Entities;
 using Domain.Exceptions;
 using MediatR;
@@ -85,10 +84,6 @@ public class DeleteReviewFilesHandler : IRequestHandler<DeleteReviewFilesCommand
             // 3. И только после успешного коммита удаляем физические файлы
             await TryDeleteFilesAsync(urlsToDelete, ct);
 
-            // 4. ✅ Заполняем контекст инвалидации
-            command.AddCachePrefix(CacheKeys.ReviewsForProduct(review.ProductId));
-            command.AddCachePrefix(CacheKeys.Product(review.ProductId));
-            command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
             return response;
         }

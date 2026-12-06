@@ -1,6 +1,7 @@
 ﻿using Application.Enums;
 using Domain.Entities;
 using Domain.Entities.Agent;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -22,10 +23,15 @@ public static class QueryableExtensions
     }
 
 
-    public static IQueryable<Product> ApplySorting(
-   this IQueryable<Product> query,
-   SortProductBy? sortBy, bool sortDesc = true)
+    public static IOrderedQueryable<Product> ApplySorting(
+        this IQueryable<Product> query, SortProductBy? sortBy,
+        bool sortDesc = true, bool approvedReviewsOnly = false)
     {
+        Expression<Func<Product, double>> averageRating = product => product.Reviews
+            .Where(review => !approvedReviewsOnly || review.Status == ReviewStatus.Approved)
+            .Average(review => (double?)review.Rating) ?? 0;
+        Expression<Func<Product, int>> countOfReviews = product => product.Reviews
+            .Count(review => !approvedReviewsOnly || review.Status == ReviewStatus.Approved);
         return (sortBy ?? SortProductBy.Name) switch
         {
             SortProductBy.Price => sortDesc
@@ -41,17 +47,11 @@ public static class QueryableExtensions
                 : query.OrderBy(p => p.StockQuantity - p.ReservedQuantity),
 
             SortProductBy.Rating => sortDesc
-                ? query.OrderByDescending(p => p.Reviews.Any()
-                    ? p.Reviews.Average(r => r.Rating)
-                    : 0)
-                : query.OrderBy(p => p.Reviews.Any()
-                    ? p.Reviews.Average(r => r.Rating)
-                    : 0),
-
+                ? query.OrderByDescending(averageRating)
+                : query.OrderBy(averageRating),
             SortProductBy.ReviewAmount => sortDesc
-                ? query.OrderByDescending(p => p.Reviews.Count)
-                : query.OrderBy(p => p.Reviews.Count),
-
+                ? query.OrderByDescending(countOfReviews)
+                : query.OrderBy(countOfReviews),
             SortProductBy.PaymentAmount => sortDesc
                 ? query.OrderByDescending(p => p.AmountOfPaid)
                 : query.OrderBy(p => p.AmountOfPaid),

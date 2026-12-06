@@ -41,7 +41,8 @@ Controllers never touch EF or repositories directly.
   These are optional for startup but required for those features.
 - `Program.cs` seeds the database on startup (admin, categories, 1000 products) and rethrows on
   failure, so a broken DB connection prevents startup.
-- Seeded admin: `admin@store.com` / `Admin123!`.
+- First startup requires `ADMIN_PASSWORD` to create `admin@store.com`. Existing credentials are preserved.
+- Local Docker demo: set `Demo__Enabled=true` to seed a confirmed customer (see README).
 
 ### Run
 
@@ -98,9 +99,7 @@ dotnet test DomainTests                                             # unit proje
 - `WebAPITests` integration tests use **Testcontainers.PostgreSql + Respawn** and need Docker;
   they are slow. Unit suites (`DomainTests`, `ApplicationTests`, `InfrastructureTests`) use EF
   InMemory / Moq and need no external services.
-- **Gotcha:** `WebAPITests/Infrastructure/IntegrationTestBase.LoginAsAdminAsync` logs in with
-  `Admin123!@#`, but `Infrastructure/Data/SeedData.cs` hashes `Admin123!`. Admin-based integration
-  tests will fail until these are reconciled.
+- Integration tests provide their own initial admin password through the test factory.
 
 ## Stray / misleading files
 

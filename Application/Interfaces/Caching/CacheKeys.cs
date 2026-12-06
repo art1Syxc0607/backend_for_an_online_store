@@ -30,10 +30,6 @@ public static class CacheKeys
     public static string ProductsList(int page, int size)
         => $"{ProductsPrefix}list:p{page}_s{size}";
 
-    public static string PopularProducts(
-        DateTime from, DateTime to, int page, int size)
-        => $"{PopularProductsPrefix}{from:yyyyMMdd}_{to:yyyyMMdd}_p{page}_s{size}";
-
     public static string Categories()
         => $"{CategoriesPrefix}all";
 

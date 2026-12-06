@@ -45,6 +45,8 @@ services:
 
       # Секреты/интеграции
       JWT__KEY: ${JWT__KEY:-${JWT_KEY:?JWT__KEY or JWT_KEY is required}}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      Demo__Enabled: "${Demo__Enabled:-false}"
       JWT__ISSUER: ${JWT_ISSUER:-MyAuthServer}
       JWT__AUDIENCE: ${JWT_AUDIENCE:-MyAuthClient}
       GROQ_API_KEY: ${GROQ_API_KEY:-}

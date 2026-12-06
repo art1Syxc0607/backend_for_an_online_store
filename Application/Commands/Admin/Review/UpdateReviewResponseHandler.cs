@@ -1,5 +1,4 @@
 ﻿using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Domain.Entities;
 using Domain.Exceptions;
 using MediatR;
@@ -47,15 +46,11 @@ public class UpdateReviewResponseHandler : IRequestHandler<UpdateReviewResponseC
         }
         catch (Exception ex)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
             _logger.LogWarning(ex, "Conflict updating response for review {ReviewId}", review.Id);
             throw;
         }
 
-        // ✅ Указываем префиксы для инвалидации
-        command.AddCachePrefix(CacheKeys.ReviewsForProduct(review.ProductId));
-        command.AddCachePrefix(CacheKeys.Product(review.ProductId));
-        command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
         _logger.LogInformation(
             "Admin {AdminId} updated response for review {ReviewId}",

@@ -38,7 +38,8 @@ public class AdminReviewsController : ControllerBase
 
     [HttpGet()]
     public async Task<ActionResult<PagedResult<ReviewResponseDto>>> GetAllReviews([FromQuery]
-    GetAllReviewsDto dto)
+    GetAllReviewsDto dto,
+        CancellationToken ct)
     {
         var command = new GetAllReviewsCommand
         {
@@ -55,23 +56,23 @@ public class AdminReviewsController : ControllerBase
             Status = dto.Status
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
         return Ok(result);
     }
 
     [HttpGet("{reviewId}")]
-    public async Task<ActionResult<ReviewResponseDto>> GetReviewById(int reviewId)
+    public async Task<ActionResult<ReviewResponseDto>> GetReviewById(int reviewId, CancellationToken ct)
     {
         var command = new GetReviewByIdCommand
         {
             Id = reviewId
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpPost("{reviewId}/respond")]
-    public async Task<IActionResult> RespondToReview(int reviewId, [FromBody] RespondToReviewDto dto)
+    public async Task<IActionResult> RespondToReview(int reviewId, [FromBody] RespondToReviewDto dto, CancellationToken ct)
     {
         var command = new RespondToReviewCommand
         {
@@ -81,12 +82,12 @@ public class AdminReviewsController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
         return Ok(new { message = "Response added successfully" });
     }
 
     [HttpPut("response")]
-    public async Task<IActionResult> UpdateReviewResponse([FromBody] EditAdminResponseToReviewDto dto)
+    public async Task<IActionResult> UpdateReviewResponse([FromBody] EditAdminResponseToReviewDto dto, CancellationToken ct)
     {
         var command = new UpdateReviewResponseCommand
         {
@@ -94,19 +95,19 @@ public class AdminReviewsController : ControllerBase
             NewResponse = dto.NewText
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
         return Ok(new { message = "Response updated successfully" });
     }
 
     [HttpDelete("{reviewId}/response")]
-    public async Task<IActionResult> RemoveReviewResponse(int reviewId)
+    public async Task<IActionResult> RemoveReviewResponse(int reviewId, CancellationToken ct)
     {
         var command = new RemoveReviewResponseCommand
         {
             ReviewId = reviewId
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
         return NoContent();
     }
 

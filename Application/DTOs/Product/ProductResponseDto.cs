@@ -31,5 +31,6 @@ public class ProductResponseDto
 
     // Внешние ключи
     public int? CategoryId { get; init; }
+    public string? CategoryName { get; init; }
 }
 

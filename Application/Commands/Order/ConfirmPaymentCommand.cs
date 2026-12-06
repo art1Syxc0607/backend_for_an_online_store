@@ -21,10 +21,5 @@ public class ConfirmPaymentCommand : IRequest<PaymentConfirmation>, ICacheInvali
     [Required]
     public string BaseUrl { get; init; } = string.Empty;
 
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

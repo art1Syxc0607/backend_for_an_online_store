@@ -1,15 +1,11 @@
-﻿using Application.Common;
+﻿using Application.Commands.Product;
+using Application.Common;
+using Application.DTOs.Admin.Product;
 using Application.DTOs.Product;
-using Application.Enums;
 using Application.Queries.Admin.Dashboard;
+using Application.Queries.Admin.Product;
 using Application.Queries.Product;
-using Application.Commands.Product;
 using Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Interfaces;
 
@@ -32,30 +28,21 @@ public interface IProductRepository
     /// </summary>
     Task<Product?> GetProductForUpdateAsync(int id, CancellationToken ct = default);
 
-    Task<(List<Product> Items, int TotalCount)> GetAllProductsAsync(
-        int pageNumber,
-        int pageSize,
-        CancellationToken ct = default);
+    Task<ProductResponseDto?> GetCatalogProductAsync(int id, CancellationToken ct = default);
+    Task<AdminProductDto?> GetAdminProductAsync(int id, CancellationToken ct = default);
+    Task<PagedResult<ProductResponseDto>> GetAllProductsAsync(
+        int pageNumber, int pageSize, CancellationToken ct = default);
+    Task<PagedResult<ProductResponseDto>> GetProductsFilter(
+        GetProductsFilterCommand command, CancellationToken ct = default);
+    Task<PagedResult<AdminProductDto>> GetAdminProductsAsync(
+        GetAdminProductsQuery query, CancellationToken ct = default);
+    Task<List<ProductSearchResultDto>> SearchProductsAsync(
+        string searchText, int maxResults, CancellationToken ct = default);
 
     Task<int> AddProductAsync(Product product, CancellationToken ct = default);
-    Task UpdateProductAsync(Product product, CancellationToken ct = default);
-
     Task DeleteProductAsync(Product product, CancellationToken ct = default);
-
     Task<bool> ProductExist(int id, CancellationToken ct = default);
-    Task<bool> ProductsExist(List<int> Ids, CancellationToken ct = default);
 
-
-    Task<(List<Product> Items, int TotalCount)> GetProductsFilter(int? CategoryId = null, string? SearchText = null,
-        decimal? PriceLimitMax = null, decimal? PriceLimitMin = null, bool? OnlyAvailable = null,
-        int? pageNumber = null, int? pageSize = null,
-        SortProductBy? sortBy = SortProductBy.Name, bool SortDesc = true, CancellationToken ct = default);
-
-
-    Task<(List<Product> Items, int TotalCount)> GetProductsFilter(GetProductsFilterCommand command,
-        CancellationToken ct = default);
-
-    // admin
     Task<List<Product>> GetLowStockProductsAsync(
         int limit,
         bool includeReserved = true,

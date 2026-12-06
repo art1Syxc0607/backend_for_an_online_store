@@ -27,7 +27,7 @@ public class OrderController : ControllerBase
 
     [HttpGet("history")]
     public async Task<ActionResult<Application.Common.PagedResult<OrderResponseDto>>> 
-        GetOrderHistory([FromQuery] GetUserOrderHistoryDto dto)
+        GetOrderHistory([FromQuery] GetUserOrderHistoryDto dto, CancellationToken ct)
     {
         var command = new GetOrderHistoryQuery
         {
@@ -45,14 +45,14 @@ public class OrderController : ControllerBase
             PageSize = dto.PageSize
         };
 
-        var history = await _mediator.Send(command);
+        var history = await _mediator.Send(command, ct);
 
         return history;
 
     }
 
     [HttpGet("{orderId}")]
-    public async Task<ActionResult<OrderResponseDto>> GetOrder(int orderId)
+    public async Task<ActionResult<OrderResponseDto>> GetOrder(int orderId, CancellationToken ct)
     {
         var command = new GetOrderQuery
         {
@@ -60,7 +60,7 @@ public class OrderController : ControllerBase
             OrderId = orderId
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
 
 
         return result;
@@ -68,7 +68,7 @@ public class OrderController : ControllerBase
 
 
     [HttpPost]
-    public async Task<ActionResult<int>> CreateOrder([FromBody] CreateOrderDto dto)
+    public async Task<ActionResult<int>> CreateOrder([FromBody] CreateOrderDto dto, CancellationToken ct)
     {
         var command = new CreateOrderCommand
         {
@@ -79,14 +79,21 @@ public class OrderController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}" // ✅ Из HTTP-запроса
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
 
         return result;
     }
 
 
-    [HttpPost("initiate")] // оплатить заказ
-    public async Task<ActionResult<PaymentResult>> InitiatePayment([FromBody] InitiatePaymentDto dto)
+    [HttpPost("{orderId:int:min(1)}/demo-pay")]
+    public async Task<ActionResult<PaymentConfirmation>> DemoPay(int orderId, CancellationToken ct)
+    {
+        var command = new DemoPayOrderCommand(orderId, GetCurrentUserId(), $"{Request.Scheme}://{Request.Host}");
+        return Ok(await _mediator.Send(command, ct));
+    }
+
+    [HttpPost("initiate")]
+    public async Task<ActionResult<PaymentResult>> InitiatePayment([FromBody] InitiatePaymentDto dto, CancellationToken ct)
     {
         var command = new InitiatePaymentCommand
         {
@@ -96,7 +103,7 @@ public class OrderController : ControllerBase
             //ReturnUrl = dto.ReturnUrl
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
 
         if (!result.Success)
             return BadRequest(new { error = result.ErrorMessage });
@@ -106,7 +113,7 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "User")]
     [HttpPost("receive/{orderId}")]
-    public async Task<IActionResult> ReceiveOrder(int orderId)
+    public async Task<IActionResult> ReceiveOrder(int orderId, CancellationToken ct)
     {
         var command = new ReceiveOrderCommand { 
             OrderId = orderId, 
@@ -114,13 +121,13 @@ public class OrderController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }
 
     [HttpPost("confirm")]
-    public async Task<ActionResult<PaymentConfirmation>> ConfirmPayment([FromBody] ConfirmPaymentDto dto)
+    public async Task<ActionResult<PaymentConfirmation>> ConfirmPayment([FromBody] ConfirmPaymentDto dto, CancellationToken ct)
     {
         var command = new ConfirmPaymentCommand
         {
@@ -129,7 +136,7 @@ public class OrderController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
 
         if (!result.Success)
             return BadRequest(new { error = result.ErrorMessage });
@@ -138,7 +145,7 @@ public class OrderController : ControllerBase
     }
 
     [HttpPut("Cancel")]
-    public async Task<IActionResult> CancelOrder([FromBody] CancelOrderDto dto)
+    public async Task<IActionResult> CancelOrder([FromBody] CancelOrderDto dto, CancellationToken ct)
     {
         var command = new CancelOrderCommand
         {
@@ -146,7 +153,7 @@ public class OrderController : ControllerBase
             OrderId = dto.OrderId,
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }

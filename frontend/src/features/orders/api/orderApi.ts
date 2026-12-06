@@ -99,22 +99,8 @@ export async function createOrder(request: {
 // ✅ API — Действия с заказом
 // ═══════════════════════════════════════════
 
-export interface PaymentResult {
-    success: boolean
-    paymentIntentId?: string
-    paymentUrl?: string
-    errorMessage?: string
-}
-
-export async function initiatePayment(
-    orderId: number,
-    method: number = 0
-): Promise<PaymentResult> {
-    const { data } = await apiClient.post<PaymentResult>('/order/initiate', {
-        orderId,
-        method,
-    })
-    return data
+export async function payDemoOrder(orderId: number): Promise<void> {
+    await apiClient.post(`/order/${orderId}/demo-pay`)
 }
 
 export async function receiveOrder(orderId: number): Promise<void> {

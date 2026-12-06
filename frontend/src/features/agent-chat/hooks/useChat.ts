@@ -1,4 +1,4 @@
-﻿import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     sendMessage,
     getConversations,
@@ -6,18 +6,32 @@ import {
     changeTitle,
     deleteConversation,
 } from '../api/agentApi'
-import type {
-    ChatMessageDto,
-    ConversationDetailDto,
-} from '../api/agentApi'
+import type { ChatMessageDto } from '../api/agentApi'
 
-const CONVERSATIONS_KEY = ['agent', 'conversations']
+const CONVERSATIONS_QUERY = { queryKey: ['agent', 'conversations'], queryFn: getConversations }
+const SEND_MESSAGE_KEY = ['agent', 'send-message']
+
+interface SendMessageVariables {
+    chatKey: string
+    sessionId?: string
+    message: ChatMessageDto
+}
 
 export function useConversations() {
-    return useQuery({
-        queryKey: CONVERSATIONS_KEY,
-        queryFn: getConversations,
+    return useQuery(CONVERSATIONS_QUERY)
+}
+
+export function usePendingChatMessage(chatKey: string) {
+    const pending = useMutationState({
+        filters: {
+            mutationKey: SEND_MESSAGE_KEY,
+            exact: true,
+            status: 'pending',
+        },
+        select: (mutation) => mutation.state.variables as SendMessageVariables | undefined,
     })
+
+    return pending.find((send) => send?.chatKey === chatKey)?.message
 }
 
 export function useConversation(sessionId?: string) {
@@ -31,62 +45,17 @@ export function useConversation(sessionId?: string) {
 export function useChatActions() {
     const queryClient = useQueryClient()
 
-    // ✅ Отправка сообщения с optimistic updates
     const sendMutation = useMutation({
-        mutationFn: ({ message, sessionId }: { message: string; sessionId?: string }) =>
-            sendMessage(message, sessionId),
-
-        // ✅ ДО запроса — добавляем сообщение пользователя + placeholder
-        onMutate: async ({ message, sessionId }) => {
-            // Сохраняем предыдущее состояние
-            const previousConversation = queryClient.getQueryData<ConversationDetailDto>(
-                ['agent', 'conversation', sessionId]
-            )
-
-            if (sessionId) {
-                // ✅ Optimistic: сообщение пользователя
-                const userMessage: ChatMessageDto = {
-                    role: 'user',
-                    text: message,
-                    createdAt: new Date().toISOString(),
-                }
-
-                queryClient.setQueryData<ConversationDetailDto>(
-                    ['agent', 'conversation', sessionId],
-                    (old) => {
-                        if (!old) return old
-                        return {
-                            ...old,
-                            messages: [...old.messages, userMessage],
-                        }
-                    }
-                )
-            }
-
-            return { previousConversation, sessionId }
+        mutationKey: SEND_MESSAGE_KEY,
+        mutationFn: async ({ message, sessionId }: SendMessageVariables) => {
+            // The first conversation lookup establishes the guest cookie.
+            // Concurrent sends share that lookup through the query cache.
+            await queryClient.ensureQueryData(CONVERSATIONS_QUERY)
+            return sendMessage(message.text, sessionId)
         },
-
-        // ✅ После успеха — обновляем данные с сервера
-        onSuccess: (data) => {
-            // ✅ Если новый диалог — инвалидируем список
-            queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
-
-            // ✅ Загружаем актуальные сообщения
-            if (data.sessionId) {
-                queryClient.invalidateQueries({
-                    queryKey: ['agent', 'conversation', data.sessionId],
-                })
-            }
-        },
-
-        // ✅ При ошибке — возвращаем предыдущее состояние
-        onError: (_error, _variables, context) => {
-            if (context?.previousConversation) {
-                queryClient.setQueryData(
-                    ['agent', 'conversation', context.sessionId],
-                    context.previousConversation
-                )
-            }
+        onSuccess: ({ sessionId }) => {
+            void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY.queryKey })
+            void queryClient.invalidateQueries({ queryKey: ['agent', 'conversation', sessionId] })
         },
     })
 
@@ -94,20 +63,19 @@ export function useChatActions() {
         mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) =>
             changeTitle(sessionId, title),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
+            queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY.queryKey })
         },
     })
 
     const deleteMutation = useMutation({
         mutationFn: (sessionId: string) => deleteConversation(sessionId),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
+            queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY.queryKey })
         },
     })
 
     return {
         sendMessage: sendMutation.mutateAsync,
-        isSending: sendMutation.isPending,
 
         renameConversation: renameMutation.mutateAsync,
         isRenaming: renameMutation.isPending,

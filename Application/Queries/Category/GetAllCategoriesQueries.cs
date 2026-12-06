@@ -11,6 +11,8 @@ namespace Application.Queries.Category;
 
 public class GetAllCategoriesQueries : IRequest<List<CategoryResponseDto>>, ICacheableQuery
 {
+    public CacheGroup Group => CacheGroup.Categories;
+
     public string CacheKey => CacheKeys.Categories();
 
     // ✅ TTL — 24 часа (редко меняются)

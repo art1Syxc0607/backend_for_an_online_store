@@ -15,8 +15,8 @@ export default function ProductCard({ product }: Props) {
     const productId = 'id' in product ? product.id : product.productId
     const mainImage = product.imageUrls?.[0] || 'https://via.placeholder.com/300'
 
-    const averageRating = 'averageRating' in product ? (product.averageRating ?? 0) : 0
-    const reviewCount = 'reviewCount' in product ? (product.reviewCount ?? 0) : 0
+    const averageRating = product.averageRating
+    const reviewCount = 'id' in product ? product.countOfReviews : product.reviewCount
     const availableQuantity =
         'availableQuantity' in product
             ? product.availableQuantity

@@ -30,32 +30,23 @@ public class ValidationBehavior<TRequest, TResponse>
         RequestHandlerDelegate<TResponse> next,
         CancellationToken ct)
     {
-        // Быстрый путь: для запроса нет валидаторов
-        if (!_validators.Any())
+        var errors = new List<ValidationErrorDetail>();
+        foreach (var validator in _validators)
         {
-            return await next();
+            var result = await validator.ValidateAsync(request, ct);
+            foreach (var failure in result.Errors)
+            {
+                if (failure is null)
+                    continue;
+
+                errors.Add(new ValidationErrorDetail(
+                    string.IsNullOrWhiteSpace(failure.PropertyName) ? "request" : failure.PropertyName,
+                    failure.ErrorMessage));
+            }
         }
 
-        var context = new ValidationContext<TRequest>(request);
-
-        var results = await Task.WhenAll(
-            _validators.Select(v => v.ValidateAsync(context, ct)));
-
-        var failures = results
-            .SelectMany(r => r.Errors)
-            .Where(f => f is not null)
-            .ToList();
-
-        if (failures.Count == 0)
-        {
+        if (errors.Count == 0)
             return await next();
-        }
-
-        var errors = failures
-            .Select(f => new ValidationErrorDetail(
-                string.IsNullOrWhiteSpace(f.PropertyName) ? "request" : f.PropertyName,
-                f.ErrorMessage))
-            .ToList();
 
         _logger.LogDebug(
             "Validation failed for {RequestName}: {ErrorCount} error(s)",

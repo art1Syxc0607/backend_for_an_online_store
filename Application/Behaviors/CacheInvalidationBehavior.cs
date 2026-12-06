@@ -37,13 +37,13 @@ public class CacheInvalidationBehavior<TRequest, TResponse>
         {
             var requestName = typeof(TRequest).Name;
 
-            foreach (var prefix in invalidating.CachePrefixesToInvalidate)
+            foreach (var group in invalidating.GroupsToInvalidate)
             {
-                await _cache.RemoveByPrefix(prefix, ct);
+                _cache.Invalidate(group);
 
                 _logger.LogInformation(
-                    "🗑️ Cache INVALIDATED: {RequestName} → prefix {Prefix}",
-                    requestName, prefix);
+                    "🗑️ Cache INVALIDATED: {RequestName} → group {Group}",
+                    requestName, group);
             }
         }
 

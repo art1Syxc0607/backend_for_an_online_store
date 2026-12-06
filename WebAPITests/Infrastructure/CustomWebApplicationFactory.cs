@@ -15,6 +15,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 {
     // Program.cs validates JWT configuration before the host is built, so the
     // test key must be visible as an environment variable before CreateClient().
+    internal const string AdminPassword = "TestStoreAdmin123!";
     private const string TestJwtKey = "integration-test-jwt-signing-key-32+chars";
 
     private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder()
@@ -43,6 +44,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["ADMIN_PASSWORD"] = AdminPassword,
+                ["Demo:Enabled"] = "false",
                 ["RateLimiting:Enabled"] = "false",
                 // Тесты проверяют редирект после подтверждения email.
                 ["App:FrontendUrl"] = "http://localhost:5173"

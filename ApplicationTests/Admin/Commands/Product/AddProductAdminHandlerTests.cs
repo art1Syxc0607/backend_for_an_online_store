@@ -56,7 +56,7 @@ public class AddProductAdminHandlerTests
         productRepoMock.Verify(x => x.AddProductAsync(It.IsAny<Domain.Entities.Product>(), It.IsAny<CancellationToken>()), Times.Once);
         unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         // Инвалидацию выполняет CacheInvalidationBehavior по декларации команды
-        command.CachePrefixesToInvalidate.Should().Contain(CacheKeys.ProductsPrefix);
+        command.GroupsToInvalidate.Should().Contain(CacheGroup.Products);
     }
 
     [Fact]

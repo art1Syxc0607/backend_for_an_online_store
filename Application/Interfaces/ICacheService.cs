@@ -1,11 +1,11 @@
-﻿
+﻿using Application.Interfaces.Caching;
 
 namespace Application.Interfaces;
 
 public interface ICacheService
 {
-    Task<T?> GetAsync<T>(string key, CancellationToken ct = default);
-    Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default);
-    Task RemoveAsync(string key, CancellationToken ct = default);
-    Task RemoveByPrefix(string prefix, CancellationToken ct = default);
+    VersionedCacheKey CaptureKey(CacheGroup group, string key);
+    bool TryGet<T>(VersionedCacheKey key, out T? value);
+    void Set<T>(VersionedCacheKey key, T value, TimeSpan duration);
+    void Invalidate(CacheGroup group);
 }

@@ -1,144 +1,83 @@
-﻿using Application.Queries.Admin.Dashboard;
-using FluentAssertions;
-using Infrastructure.Services;
+using Application.Behaviors;
+using Application.Commands.Order;
+using Application.Interfaces.Caching;
+using Application.Queries.Product;
+using MediatR;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging;
-using Moq;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace ApplicationTests.Services;
 
-public class MemoryCacheServiceTests
+public class MemoryCacheServiceTests : IDisposable
 {
-    private readonly MemoryCacheService _cacheService;
-    private readonly IMemoryCache _memoryCache;
+    private readonly MemoryCache _memory = new(new MemoryCacheOptions());
+    private readonly MemoryCacheService _cache;
 
-    public MemoryCacheServiceTests()
-    {
-        _memoryCache = new MemoryCache(new MemoryCacheOptions());
-        _cacheService = new MemoryCacheService(_memoryCache, 
-            Mock.Of<ILogger<MemoryCacheService>>());
-    }
+    public MemoryCacheServiceTests() => _cache = new MemoryCacheService(_memory);
+
+    public void Dispose() => _memory.Dispose();
 
     [Fact]
-    public async Task SetAsync_ShouldStoreValueInCache()
+    public async Task Late_product_read_cannot_repopulate_the_current_generation()
     {
-        // Arrange
-        var key = "test:key";
-        var value = new { Id = 1, Name = "Test" };
+        var query = new GetProductQuery { Id = 42 };
+        var reader = new CachingBehavior<GetProductQuery, string>(
+            _cache, NullLogger<CachingBehavior<GetProductQuery, string>>.Instance);
+        var writer = new CacheInvalidationBehavior<CancelOrderCommand, Unit>(
+            _cache, NullLogger<CacheInvalidationBehavior<CancelOrderCommand, Unit>>.Instance);
 
-        // Act
-        await _cacheService.SetAsync(key, value, TimeSpan.FromMinutes(5));
-
-        // Assert
-        var cached = await _cacheService.GetAsync<object>(key);
-        cached.Should().NotBeNull();
-        cached.Should().BeEquivalentTo(value);
-    }
-
-    [Fact]
-    public async Task GetAsync_WhenKeyExists_ShouldReturnValue()
-    {
-        // Arrange
-        var key = "test:key";
-        var value = "Hello World";
-        await _cacheService.SetAsync(key, value);
-
-        // Act
-        var result = await _cacheService.GetAsync<string>(key);
-
-        // Assert
-        result.Should().Be("Hello World");
-    }
-
-    [Fact]
-    public async Task GetAsync_WhenKeyDoesNotExist_ShouldReturnDefault()
-    {
-        // Act
-        var result = await _cacheService.GetAsync<string>("nonexistent:key");
-
-        // Assert
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task RemoveAsync_ShouldDeleteKey()
-    {
-        // Arrange
-        var key = "test:key";
-        await _cacheService.SetAsync(key, "value");
-
-        // Act
-        await _cacheService.RemoveAsync(key);
-
-        // Assert
-        var result = await _cacheService.GetAsync<string>(key);
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task RemoveByPrefix_ShouldDeleteAllKeysWithPrefix()
-    {
-        // Arrange
-        await _cacheService.SetAsync("products:1", new { Id = 1 });
-        await _cacheService.SetAsync("products:2", new { Id = 2 });
-        await _cacheService.SetAsync("products:filter:test", new { Id = 3 });
-        await _cacheService.SetAsync("categories:all", new { Id = 1 });
-
-        // Act
-        await _cacheService.RemoveByPrefix("products:");
-
-        // Assert
-        (await _cacheService.GetAsync<object>("products:1")).Should().BeNull();
-        (await _cacheService.GetAsync<object>("products:2")).Should().BeNull();
-        (await _cacheService.GetAsync<object>("products:filter:test")).Should().BeNull();
-        (await _cacheService.GetAsync<object>("categories:all")).Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task SetAsync_WithExpiration_ShouldExpireAfterTime()
-    {
-        // Arrange
-        var key = "test:key";
-        await _cacheService.SetAsync(key, "value", TimeSpan.FromMilliseconds(100));
-
-        // Act
-        var beforeExpiration = await _cacheService.GetAsync<string>(key);
-        await Task.Delay(200);
-        var afterExpiration = await _cacheService.GetAsync<string>(key);
-
-        // Assert
-        beforeExpiration.Should().Be("value");
-        afterExpiration.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task RemoveByPrefix_WithMultipleKeys_ShouldRemoveAll()
-    {
-        // Arrange
-        var keys = new[] { "products:1", "products:2", "products:3", "other:1" };
-        foreach (var key in keys)
+        var snapshotRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var price = "100";
+        var firstRead = reader.Handle(query, async _ =>
         {
-            await _cacheService.SetAsync(key, "value");
+            var snapshot = price;
+            snapshotRead.SetResult();
+            await resume.Task;
+            return snapshot;
+        }, default);
+
+        await snapshotRead.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            await writer.Handle(new CancelOrderCommand(), _ =>
+            {
+                price = "120";
+                return Task.FromResult(Unit.Value);
+            }, default);
+        }
+        finally
+        {
+            resume.SetResult();
         }
 
-        // Act
-        await _cacheService.RemoveByPrefix("products:");
-
-        // Assert
-        foreach (var key in keys)
-        {
-            if (key.StartsWith("products:"))
-            {
-                (await _cacheService.GetAsync<object>(key)).Should().BeNull();
-            }
-            else
-            {
-                (await _cacheService.GetAsync<object>(key)).Should().NotBeNull();
-            }
-        }
+        Assert.Equal("100", await firstRead);
+        Assert.Equal("120", await reader.Handle(query, _ => Task.FromResult(price), default));
+        Assert.Equal("120", await reader.Handle(query, _ => throw new Exception("Expected a cache hit"), default));
     }
 
+    [Fact]
+    public void Invalidation_preserves_other_groups()
+    {
+        var product = _cache.CaptureKey(CacheGroup.Products, "1");
+        var category = _cache.CaptureKey(CacheGroup.Categories, "1");
+        _cache.Set(product, "phone", TimeSpan.FromMinutes(1));
+        _cache.Set(category, "electronics", TimeSpan.FromMinutes(1));
 
-    // Сводка теста: всего: 7; сбой: 0; успешно: 7; пропущено: 0; длительность: 1,5 с
+        _cache.Invalidate(CacheGroup.Products);
+
+        Assert.False(_cache.TryGet<string>(_cache.CaptureKey(CacheGroup.Products, "1"), out _));
+        Assert.True(_cache.TryGet<string>(_cache.CaptureKey(CacheGroup.Categories, "1"), out var value));
+        Assert.Equal("electronics", value);
+    }
+
+    [Fact]
+    public async Task Entries_expire_within_the_same_generation()
+    {
+        var key = _cache.CaptureKey(CacheGroup.Products, "1");
+        _cache.Set(key, "phone", TimeSpan.FromMilliseconds(50));
+        await Task.Delay(150);
+        Assert.False(_cache.TryGet<string>(key, out _));
+    }
 }

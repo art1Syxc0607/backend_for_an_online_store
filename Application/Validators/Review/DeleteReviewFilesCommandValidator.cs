@@ -15,6 +15,7 @@ public class DeleteReviewFilesCommandValidator : AbstractValidator<DeleteReviewF
             .GreaterThan(0).WithMessage("User ID is required");
 
         RuleFor(x => x.FileUrls)
+            .Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("File URLs are required")
             .Must(urls => urls.Count > 0).WithMessage("No file URLs provided")
             .Must(urls => urls.Count <= AllowedFileTypes.MaxFiles)

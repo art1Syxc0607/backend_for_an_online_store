@@ -20,11 +20,5 @@ public class UpdateProductCommand : IRequest, ICacheInvalidatingCommand
     public string? Description { get; set; }
     public string? Sku { get; set; }
 
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
-
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products, CacheGroup.Reviews];
 }

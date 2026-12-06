@@ -30,7 +30,8 @@ public class AdminDashboardController : ControllerBase
 
     [HttpGet("numberOfNewOrdersForThePeriod")]
     public async Task<NumberOfNewOrdersForThePeriodResponseDto> NumberOfNewOrders([FromQuery] DateTime lastDayOfThePriod, 
-        [FromQuery] DateTime firstDayOfThePriod)
+        [FromQuery] DateTime firstDayOfThePriod,
+        CancellationToken ct)
     {
         var command = new GetNumberOfNewOrdersForThePeriodCommand
         {
@@ -38,12 +39,13 @@ public class AdminDashboardController : ControllerBase
             FirstDayOfThePriod = firstDayOfThePriod
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpGet("revenue")]
     public async Task<RevenueForThePeriodDto> RevenueForThePeriod([FromQuery] DateTime lastDayOfThePriod,
-        [FromQuery] DateTime firstDayOfThePriod)
+        [FromQuery] DateTime firstDayOfThePriod,
+        CancellationToken ct)
     {
         var command = new GetRevenueForThePeriodCommand
         {
@@ -51,13 +53,14 @@ public class AdminDashboardController : ControllerBase
             FirstDayOfThePriod = firstDayOfThePriod
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpGet("popularProducts")]
     public async Task<PagedResult<PopularProductDto>> GetMostPopularProductsForThePeriod([FromQuery] DateTime firstDayOfThePriod,
         [FromQuery] DateTime lastDayOfThePriod, [FromQuery] int? pageNumber = 1, 
-        [FromQuery] int? pageSize = 20)
+        [FromQuery] int? pageSize = 20,
+        CancellationToken ct = default)
     {
         var command = new GetMostPopularProductsForThePeriodCommand
         {          
@@ -67,7 +70,7 @@ public class AdminDashboardController : ControllerBase
             PageSize = pageSize
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
 
     }
 }

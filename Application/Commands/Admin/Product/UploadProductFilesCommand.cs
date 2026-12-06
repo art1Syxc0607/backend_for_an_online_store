@@ -14,10 +14,5 @@ public class UploadProductFilesCommand : IRequest<List<FileUploadResponseDto>>, 
     public int ProductId { get; init; }
     public List<FileUploadDto> Files { get; init; } = new();
 
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

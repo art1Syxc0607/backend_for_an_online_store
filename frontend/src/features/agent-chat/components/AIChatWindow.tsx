@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { useConversations, useConversation, useChatActions } from '../hooks/useChat'
+import { isAxiosError } from 'axios'
+import { useConversations, useConversation, useChatActions, usePendingChatMessage } from '../hooks/useChat'
 import ConversationSidebar from './ConversationSidebar'
 import ChatMessageBubble from './ChatMessageBubble'
 import type { ChatMessageDto } from '../api/agentApi'
@@ -9,101 +10,90 @@ interface Props {
     onDragStart: (e: React.MouseEvent) => void
 }
 
+interface ActiveChat {
+    key: string
+    sessionId?: string
+}
+
+interface Composer {
+    text: string
+    error?: string
+}
+
+function createDraft(): ActiveChat {
+    return { key: `draft:${crypto.randomUUID()}` }
+}
+
 export default function AIChatWindow({ onClose, onDragStart }: Props) {
     const [sidebarOpen, setSidebarOpen] = useState(false)
-    const [activeSessionId, setActiveSessionId] = useState<string>()
-    const [input, setInput] = useState('')
-
-    // ✅ Локальные сообщения (для optimistic UI)
-    const [localMessages, setLocalMessages] = useState<ChatMessageDto[]>([])
-
-    // ✅ Флаг: ждём ответ агента
-    const [isWaitingForAgent, setIsWaitingForAgent] = useState(false)
+    const [activeChat, setActiveChat] = useState(createDraft)
+    const [composers, setComposers] = useState<Record<string, Composer>>({})
+    const sendingKeys = useRef(new Set<string>())
+    const messagesEndRef = useRef<HTMLDivElement>(null)
 
     const { data: conversations = [] } = useConversations()
     const { data: currentConversation, isLoading: loadingConversation } =
-        useConversation(activeSessionId)
-    const { sendMessage, isSending } = useChatActions()
+        useConversation(activeChat.sessionId)
+    const { sendMessage } = useChatActions()
+    const pendingMessage = usePendingChatMessage(activeChat.key)
+    const isSending = pendingMessage !== undefined
+    const input = composers[activeChat.key]?.text ?? ''
+    const error = composers[activeChat.key]?.error
 
-    const messagesEndRef = useRef<HTMLDivElement>(null)
-
-    // ✅ Все сообщения: из БД + локальные (optimistic)
     const serverMessages = currentConversation?.messages ?? []
-    const allMessages = [...serverMessages, ...localMessages]
+    const allMessages = pendingMessage ? [...serverMessages, pendingMessage] : serverMessages
 
-    // ✅ Скролл вниз
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }, [allMessages.length, isWaitingForAgent])
+    }, [activeChat.key, allMessages.length, isSending])
 
-    // ✅ Когда ответ пришёл — очищаем локальные
-    useEffect(() => {
-        if (currentConversation && localMessages.length > 0) {
-            // ✅ Проверяем, что все локальные сообщения уже в БД
-            const lastLocalText = localMessages[localMessages.length - 1]?.text
-            const found = serverMessages.some(
-                (m) => m.text === lastLocalText && m.role?.toLowerCase() === 'user'
-            )
-            if (found) {
-                setLocalMessages([])
-            }
-        }
-    }, [currentConversation, serverMessages, localMessages])
+    const updateInput = (text: string) => {
+        setComposers((current) => ({ ...current, [activeChat.key]: { text } }))
+    }
 
     const handleSend = async () => {
-        if (!input.trim() || isSending) return
+        const { key: chatKey, sessionId } = activeChat
+        const text = input.trim()
+        if (!text || isSending || sendingKeys.current.has(chatKey)) return
 
-        const messageText = input.trim()
-        setInput('')
-
-        // ✅ 1. Сразу добавляем сообщение пользователя (optimistic)
-        const optimisticMessage: ChatMessageDto = {
-            role: 'User',
-            text: messageText,
-            createdAt: new Date().toISOString(),
-        }
-        setLocalMessages((prev) => [...prev, optimisticMessage])
-
-        // ✅ 2. Показываем анимацию ожидания
-        setIsWaitingForAgent(true)
+        sendingKeys.current.add(chatKey)
+        updateInput('')
+        const message: ChatMessageDto = { role: 'User', text, createdAt: new Date().toISOString() }
 
         try {
-            const response = await sendMessage({
-                message: messageText,
-                sessionId: activeSessionId,
-            })
-
-            // ✅ 3. Если новый диалог — запоминаем sessionId
-            if (!activeSessionId) {
-                setActiveSessionId(response.sessionId)
+            const response = await sendMessage({ chatKey, sessionId, message })
+            if (!sessionId) {
+                setActiveChat((current) => current.key === chatKey
+                    ? { key: response.sessionId, sessionId: response.sessionId }
+                    : current)
             }
-            // ✅ 4. После ответа — данные придут из useConversation
         } catch (error) {
-            console.error('Failed to send:', error)
-            // ✅ Возвращаем текст в input + убираем optimistic
-            setInput(messageText)
-            setLocalMessages((prev) => prev.slice(0, -1))
+            const errorText = isAxiosError<{ error?: string }>(error)
+                ? error.response?.data?.error
+                : undefined
+            setComposers((current) => ({
+                ...current,
+                [chatKey]: { text, error: errorText ?? 'Не удалось отправить сообщение. Попробуйте ещё раз.' },
+            }))
         } finally {
-            setIsWaitingForAgent(false)
+            sendingKeys.current.delete(chatKey)
         }
     }
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault()
-            handleSend()
+            void handleSend()
         }
     }
 
     const handleSelectConversation = (sessionId: string) => {
-        setActiveSessionId(sessionId)
-        setLocalMessages([])  // ✅ очищаем локальные
+        setActiveChat({ key: sessionId, sessionId })
         setSidebarOpen(false)
     }
 
     const handleNewChat = () => {
-        setActiveSessionId(undefined)
-        setLocalMessages([])  // ✅ очищаем локальные
+        setActiveChat(createDraft())
         setSidebarOpen(false)
     }
 
@@ -112,7 +102,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
             <ConversationSidebar
                 isOpen={sidebarOpen}
                 conversations={conversations}
-                activeSessionId={activeSessionId}
+                activeSessionId={activeChat.sessionId}
                 onSelect={handleSelectConversation}
                 onNewChat={handleNewChat}
                 onClose={() => setSidebarOpen(false)}
@@ -175,7 +165,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
                                 ].map((hint) => (
                                     <button
                                         key={hint}
-                                        onClick={() => setInput(hint)}
+                                        onClick={() => updateInput(hint)}
                                         className="w-full text-left text-sm px-3 py-2 bg-white border rounded-lg hover:border-blue-500 hover:bg-blue-50 transition"
                                     >
                                         💡 {hint}
@@ -190,7 +180,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
                             ))}
 
                             {/* ✅ Анимация ожидания ответа */}
-                            {isWaitingForAgent && (
+                            {isSending && (
                                 <div className="flex justify-start">
                                     <div className="bg-white border rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
                                         <div className="flex gap-1 items-center">
@@ -217,20 +207,23 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
 
                 {/* Input */}
                 <div className="border-t p-2 bg-white">
+                    {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
                     <div className="flex items-end gap-2">
                         <textarea
                             value={input}
-                            onChange={(e) => setInput(e.target.value)}
+                            onChange={(e) => updateInput(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Напишите сообщение..."
                             rows={1}
-                            disabled={isSending || isWaitingForAgent}
+                            disabled={isSending}
                             className="flex-1 px-3 py-2 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm max-h-24"
                             style={{ minHeight: '40px' }}
                         />
                         <button
+                            type="button"
+                            aria-label="Отправить сообщение"
                             onClick={handleSend}
-                            disabled={!input.trim() || isSending || isWaitingForAgent}
+                            disabled={!input.trim() || isSending}
                             className="p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

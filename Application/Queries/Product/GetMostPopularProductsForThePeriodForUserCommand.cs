@@ -1,6 +1,5 @@
 // Application/Commands/Product/GetMostPopularProductsForThePeriodCommand.cs
 using Application.Common;
-using Application.Common.Caching;
 using Application.DTOs.Product;
 using Application.Interfaces.Caching;
 using MediatR;
@@ -18,11 +17,13 @@ public class GetMostPopularProductsForThePeriodForUserCommand
     private int NormalizedPageNumber => Math.Max(1, PageNumber ?? 1);
     private int NormalizedPageSize => Math.Clamp(PageSize ?? 20, 1, 50);
 
+    public CacheGroup Group => CacheGroup.Products;
+
     public string CacheKey
     {
         get
         {
-            return $"{CacheKeys.PopularProductsPrefix}" +
+            return $"{CacheKeys.PopularProductsPrefix}storefront:" +
                    $"{FirstDayOfThePeriod:yyyyMMdd}_" +
                    $"{LastDayOfThePeriod:yyyyMMdd}_" +
                    $"p{NormalizedPageNumber}_" +

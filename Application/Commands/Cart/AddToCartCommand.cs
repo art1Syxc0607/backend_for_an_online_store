@@ -1,5 +1,4 @@
 ﻿using Application.Commands.Cart;
-using Application.Interfaces.Caching;
 using MediatR;
 using System;
 using System.Collections.Generic;
@@ -10,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace Application.Commands.Cart;
 
-public class AddToCartCommand : IRequest, ICacheInvalidatingCommand
+public class AddToCartCommand : IRequest
 {
     [Required]
     public int ProductId { get; set; }
@@ -18,12 +17,4 @@ public class AddToCartCommand : IRequest, ICacheInvalidatingCommand
     public int Quantity { get; set; }
     [Required]
     public int UserId { get; set; }
-
-
-    // ✅ Инвалидируем только корзину пользователя
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.Cart(UserId)  // ← конкретный ключ
-    };
-
 }

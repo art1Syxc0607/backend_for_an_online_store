@@ -24,6 +24,46 @@ namespace ApplicationTests.Validation;
 
 public class ValidatorTests
 {
+    [Fact]
+    public void CreateOrder_WithNullItems_ReturnsFieldErrors()
+    {
+        var result = new CreateOrderCommandValidator().TestValidate(new CreateOrderCommand
+        {
+            ShippingAddress = "Test address",
+            BaseUrl = "https://localhost",
+            Items = null!
+        });
+
+        result.ShouldHaveValidationErrorFor(command => command.Items).WithErrorMessage("Items are required");
+        result.ShouldHaveValidationErrorFor(command => command.UserId);
+    }
+
+    [Fact]
+    public void UploadReviewFiles_WithNullFiles_ReturnsFieldError()
+    {
+        var result = new UploadReviewFilesCommandValidator().TestValidate(new UploadReviewFilesCommand
+        {
+            ReviewId = 1,
+            UserId = 1,
+            Files = null!
+        });
+
+        result.ShouldHaveValidationErrorFor(command => command.Files).WithErrorMessage("Files are required");
+    }
+
+    [Fact]
+    public void DeleteReviewFiles_WithNullUrls_ReturnsFieldError()
+    {
+        var result = new DeleteReviewFilesCommandValidator().TestValidate(new DeleteReviewFilesCommand
+        {
+            ReviewId = 1,
+            UserId = 1,
+            FileUrls = null!
+        });
+
+        result.ShouldHaveValidationErrorFor(command => command.FileUrls).WithErrorMessage("File URLs are required");
+    }
+
     // ── ResetPassword ──────────────────────────────────────────────
 
     [Fact]

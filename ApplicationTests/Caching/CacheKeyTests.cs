@@ -1,6 +1,10 @@
 using Application.Commands.Cart;
+using Application.Commands.Order;
+using Application.Commands.Product;
 using Application.Interfaces.Caching;
+using Application.Queries.Admin.Dashboard;
 using Application.Queries.Product;
+using Application.Queries.Review;
 using FluentAssertions;
 using Xunit;
 
@@ -8,6 +12,35 @@ namespace ApplicationTests.Caching;
 
 public class CacheKeyTests
 {
+    [Fact]
+    public void Only_storefront_popular_products_query_is_cached()
+    {
+        Assert.IsNotAssignableFrom<ICacheableQuery>(new GetMostPopularProductsForThePeriodCommand());
+        var storefront = Assert.IsAssignableFrom<ICacheableQuery>(new GetMostPopularProductsForThePeriodForUserCommand());
+        Assert.Equal(CacheGroup.Products, storefront.Group);
+    }
+
+    [Fact]
+    public void Review_keys_preserve_both_timestamp_boundaries()
+    {
+        var day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var next = day.AddTicks(1);
+        Assert.NotEqual(new GetProductReviewsQuery { FromDate = day }.CacheKey,
+            new GetProductReviewsQuery { FromDate = next }.CacheKey);
+        Assert.NotEqual(new GetProductReviewsQuery { ToDate = day }.CacheKey,
+            new GetProductReviewsQuery { ToDate = next }.CacheKey);
+    }
+
+    [Fact]
+    public void Order_transitions_invalidate_catalog_and_popularity()
+    {
+        ICacheInvalidatingCommand[] commands = [new CreateOrderCommand(), new CheckoutCommand(),
+            new ConfirmPaymentCommand(), new CancelOrderCommand(), new InitiateShipmentCommand(),
+            new DeliverOrderCommand(), new ReceiveOrderCommand()];
+        foreach (var command in commands)
+            Assert.Contains(CacheGroup.Products, command.GroupsToInvalidate);
+    }
+
     [Fact]
     public void GetAllProducts_DifferentPages_ShouldHaveDifferentKeys()
     {
@@ -61,15 +94,7 @@ public class CacheKeyTests
         };
 
         command.Should().BeAssignableTo<ICacheInvalidatingCommand>();
-        command.CachePrefixesToInvalidate.Should().Contain(CacheKeys.ProductsPrefix);
+        command.GroupsToInvalidate.Should().Contain(CacheGroup.Products);
     }
 
-    [Fact]
-    public void AddToCartCommand_ShouldInvalidateCartCache()
-    {
-        var command = new AddToCartCommand { ProductId = 1, Quantity = 1, UserId = 42 };
-
-        command.Should().BeAssignableTo<ICacheInvalidatingCommand>();
-        command.CachePrefixesToInvalidate.Should().Contain(CacheKeys.Cart(42));
-    }
 }

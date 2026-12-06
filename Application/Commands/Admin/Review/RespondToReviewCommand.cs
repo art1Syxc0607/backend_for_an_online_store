@@ -1,5 +1,4 @@
-﻿using Application.Common.Caching;
-using Application.Interfaces.Caching;
+﻿using Application.Interfaces.Caching;
 using MediatR;
 using System;
 using System.Collections.Generic;
@@ -22,13 +21,5 @@ public class RespondToReviewCommand : IRequest, ICacheInvalidatingCommand
     [Required]
     public string BaseUrl { get; init; } = string.Empty;
 
-
-    // ✅ Контекст инвалидации
-    private readonly CacheInvalidationContext _cacheContext = new();
-
-    public IEnumerable<string> CachePrefixesToInvalidate
-        => _cacheContext.GetPrefixes();
-
-    internal void AddCachePrefix(string prefix)
-        => _cacheContext.AddPrefix(prefix);
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Reviews, CacheGroup.Products];
 }

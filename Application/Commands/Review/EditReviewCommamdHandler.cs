@@ -1,7 +1,5 @@
 ﻿// Application/Commands/Review/EditReviewCommandHandler.cs
-using Application.Common.Caching;
 using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Domain.Exceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -51,9 +49,6 @@ public class EditReviewCommandHandler
                     "You can only edit your own reviews");
             }
 
-            // 3. Сохраняем ProductId ДО изменений
-            var productId = review.ProductId;
-
             // 4. Обновляем (только если есть изменения)
             var hasChanges = false;
 
@@ -89,10 +84,6 @@ public class EditReviewCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
             await _unitOfWork.CommitTransactionAsync(ct);
 
-            // 6. ✅ Указываем префиксы для инвалидации
-            command.AddCachePrefix(CacheKeys.ReviewsForProduct(productId));
-            command.AddCachePrefix(CacheKeys.Product(productId));
-            command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
             _logger.LogInformation(
                 "Review {ReviewId} edited successfully", review.Id);

@@ -131,7 +131,7 @@ export default function AdminDashboardPage() {
                                     <div className="flex-1 min-w-0">
                                         <div className="font-medium truncate">{product.name}</div>
                                         <div className="text-sm text-gray-500">
-                                            Продано: {product.totalPurchases} · Заказов: {product.presenceInOrders}
+                                            Заказано: {product.totalPurchases} · Заказов: {product.presenceInOrders}
                                         </div>
                                     </div>
                                     <div className="text-right">

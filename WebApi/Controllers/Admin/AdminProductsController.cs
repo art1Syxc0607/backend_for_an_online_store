@@ -36,7 +36,7 @@ public class AdminProductsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<int>> AddProduct([FromForm] AddProductDto dto)
+    public async Task<ActionResult<int>> AddProduct([FromForm] AddProductDto dto, CancellationToken ct)
     {
         var validationError = FileUploadValidation.Validate(dto.Files);
         if (validationError != null)
@@ -66,27 +66,27 @@ public class AdminProductsController : ControllerBase
 
         };
 
-        var productId = await _mediator.Send(command);
+        var productId = await _mediator.Send(command, ct);
         return productId;
     }
 
 
     [HttpDelete("{productId}")]
-    public async Task<IActionResult> DeleteProduct(int productId)
+    public async Task<IActionResult> DeleteProduct(int productId, CancellationToken ct)
     {
         var command = new DeleteProductCommand
         {
             Id = productId
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }
 
 
     [HttpPut]
-    public async Task<IActionResult> UpdateProduct([FromBody] UpdateProductDto dto)
+    public async Task<IActionResult> UpdateProduct([FromBody] UpdateProductDto dto, CancellationToken ct)
     {
         var command = new UpdateProductCommand
         {
@@ -101,7 +101,7 @@ public class AdminProductsController : ControllerBase
             Sku = dto.Sku
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }
@@ -110,7 +110,8 @@ public class AdminProductsController : ControllerBase
     [HttpPost("{productId}/files")]
     public async Task<ActionResult<List<Application.DTOs.File.FileUploadResponseDto>>> UploadFiles(
     int productId,
-    [FromForm] List<IFormFile> files)
+    [FromForm] List<IFormFile> files,
+        CancellationToken ct)
     {
         var validationError = FileUploadValidation.Validate(files, required: true);
         if (validationError != null)
@@ -129,14 +130,15 @@ public class AdminProductsController : ControllerBase
             }).ToList()
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
         return Ok(result);
     }
 
     [HttpDelete("{productId}/files")]
     public async Task<ActionResult<DeleteFilesResponseDto>> DeleteFiles(
     int productId,
-    [FromBody] DeleteFilesRequestDto request)
+    [FromBody] DeleteFilesRequestDto request,
+        CancellationToken ct)
     {
         if (request.FileUrls == null || !request.FileUrls.Any())
             return BadRequest("No file URLs provided");
@@ -147,15 +149,15 @@ public class AdminProductsController : ControllerBase
             FileUrls = request.FileUrls
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
         return Ok(result);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<AdminProductDto>> GetProductById(int id)
+    public async Task<ActionResult<AdminProductDto>> GetProductById(int id, CancellationToken ct)
     {
         var query = new GetAdminProductByIdQuery { Id = id };
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
 
         if (result == null)
             return NotFound();
@@ -165,7 +167,8 @@ public class AdminProductsController : ControllerBase
 
     [HttpGet("filtered")]
     public async Task<ActionResult<PagedResult<AdminProductDto>>> GetFilteredProducts(
-        [FromQuery] AdminProductFilterDto dto)
+        [FromQuery] AdminProductFilterDto dto,
+        CancellationToken ct)
     {
         var query = new GetAdminProductsQuery
         {
@@ -180,7 +183,7 @@ public class AdminProductsController : ControllerBase
             SortDesc = dto.SortDesc,
         };
 
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
         return Ok(result);
     }
 
@@ -189,7 +192,8 @@ public class AdminProductsController : ControllerBase
         [FromRoute] int limit,
         [FromQuery] bool includeReserved = true,
         [FromQuery] int? categoryId = null,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null,
+        CancellationToken ct = default)
     {
         if (limit <= 0)
             return BadRequest("Limit must be greater than 0");
@@ -202,7 +206,7 @@ public class AdminProductsController : ControllerBase
             Search = search
         };
 
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
         return Ok(result);
     }
 

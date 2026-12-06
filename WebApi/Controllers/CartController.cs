@@ -23,17 +23,17 @@ public class CartController : ControllerBase
         => _mediator = mediator;
 
     [HttpGet]
-    public async Task<CartResponseDto> GetCart()
+    public async Task<CartResponseDto> GetCart(CancellationToken ct)
     {
         var command = new GetCartQuery { UserId = GetCurrentUserId() };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
 
         return result;
     }
 
     [HttpPost("Checkout")]
-    public async Task<ActionResult<int>> Checkout([FromBody] MakeCheckoutDto dto)
+    public async Task<ActionResult<int>> Checkout([FromBody] MakeCheckoutDto dto, CancellationToken ct)
     {
         var command = new CheckoutCommand
         {
@@ -42,13 +42,13 @@ public class CartController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}" // ✅ Из HTTP-запроса
         };
 
-        var id = await _mediator.Send(command);
+        var id = await _mediator.Send(command, ct);
 
         return id;
     }
 
     [HttpPost()]
-    public async Task<IActionResult> AddToCart([FromBody] AddCartItemDto request)
+    public async Task<IActionResult> AddToCart([FromBody] AddCartItemDto request, CancellationToken ct)
     {
         var command = new AddToCartCommand
         {
@@ -56,27 +56,27 @@ public class CartController : ControllerBase
             Quantity = request.Quantity,
             UserId = GetCurrentUserId(),
         };
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }
 
     [HttpDelete("clear")]
-    public async Task<IActionResult> Clear()
+    public async Task<IActionResult> Clear(CancellationToken ct)
     {
         var command = new ClearCartCommand
         {
             UserId = GetCurrentUserId()
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }
 
     // 1. Удалить весь товар из корзины
     [HttpDelete("items/{productId}")]
-    public async Task<IActionResult> RemoveItemFromCart(int productId)
+    public async Task<IActionResult> RemoveItemFromCart(int productId, CancellationToken ct)
     {
         var command = new RemoveFromCartCommand
         {
@@ -84,13 +84,13 @@ public class CartController : ControllerBase
             ProductId = productId
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }
 
     [HttpPut("items")]
-    public async Task<IActionResult> UpdateQuantity([FromBody] UpdateQuantityDto dto)
+    public async Task<IActionResult> UpdateQuantity([FromBody] UpdateQuantityDto dto, CancellationToken ct)
     {
         var command = new UpdateCartItemQuantityCommand
         {
@@ -99,7 +99,7 @@ public class CartController : ControllerBase
             NewQuantity = dto.Quantity,
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return NoContent();
     }

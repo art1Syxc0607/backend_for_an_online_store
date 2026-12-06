@@ -44,7 +44,7 @@ public class UserController : ControllerBase
 
     [EnableRateLimiting(RateLimitPolicies.AuthRegister)]
     [HttpPost("register")]
-    public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterDto dto)
+    public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterDto dto, CancellationToken ct)
     {
         // Запоминаем IP-адрес клиента
         var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown";
@@ -58,7 +58,7 @@ public class UserController : ControllerBase
             // Публичный адрес API для ссылки в письме
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
         return Ok(result);
     }
 
@@ -67,13 +67,13 @@ public class UserController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.EmailConfirm)]
     [HttpGet("confirm-email")]
-    public async Task<IActionResult> ConfirmEmail([FromQuery] int userId, [FromQuery] string token)
+    public async Task<IActionResult> ConfirmEmail([FromQuery] int userId, [FromQuery] string token, CancellationToken ct)
     {
         var result = await _mediator.Send(new ConfirmEmailCommand
         {
             UserId = userId,
             Token = token
-        });
+        }, ct);
 
         var status = result switch
         {
@@ -94,7 +94,7 @@ public class UserController : ControllerBase
     [Authorize]
     [EnableRateLimiting(RateLimitPolicies.EmailResend)]
     [HttpGet("resend-confirmation-email")]
-    public async Task<IActionResult> ResendConfirmEmail()
+    public async Task<IActionResult> ResendConfirmEmail(CancellationToken ct)
     {
         try
         {
@@ -104,7 +104,7 @@ public class UserController : ControllerBase
                 BaseUrl = $"{Request.Scheme}://{Request.Host}"
             };
 
-            await _mediator.Send(command);
+            await _mediator.Send(command, ct);
             return NoContent();
         }
         catch (DomainException ex) when (ex.Message.Contains("already confirmed"))
@@ -123,7 +123,7 @@ public class UserController : ControllerBase
 
     [EnableRateLimiting(RateLimitPolicies.AuthLogin)]
     [HttpPost("login")]
-    public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginDto loginDto)
+    public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginDto loginDto, CancellationToken ct)
     {
         // Запоминаем IP-адрес клиента
         var userIP = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown";
@@ -138,7 +138,7 @@ public class UserController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
 
         return Ok(result);
     }
@@ -146,7 +146,7 @@ public class UserController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.AuthRequestReset)]
     [HttpPost("change-password")]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto, CancellationToken ct)
     {
         var command = new ChangePasswordCommand
         {
@@ -154,7 +154,7 @@ public class UserController : ControllerBase
             IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         // Всегда возвращаем 200 OK, чтобы не раскрывать существование email
         return Ok(new { Message = "If the email exists, a reset code has been sent." });
@@ -163,7 +163,7 @@ public class UserController : ControllerBase
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.AuthSubmitReset)]
-    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto, CancellationToken ct)
     {
         var command = new ResetPasswordCommand
         {
@@ -173,7 +173,7 @@ public class UserController : ControllerBase
             ConfirmPassword = dto.ConfirmPassword
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
         return Ok(new { Message = "Password successfully changed" });
     }
 

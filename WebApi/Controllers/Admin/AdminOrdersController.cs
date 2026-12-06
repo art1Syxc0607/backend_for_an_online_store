@@ -26,7 +26,7 @@ public class AdminOrdersController : ControllerBase
 
 
     [HttpGet]
-    public async Task<List<OrderResponseDto>> GetAllOrderOrFiltered([FromQuery] GetAllOrderDto dto)
+    public async Task<List<OrderResponseDto>> GetAllOrderOrFiltered([FromQuery] GetAllOrderDto dto, CancellationToken ct)
     {
         var command = new GetAllOrderOrFilteredCommand
         {
@@ -41,13 +41,13 @@ public class AdminOrdersController : ControllerBase
             PageSize = dto.PageSize
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<OrderResponseDto>> GetOrderById(int id)
+    public async Task<ActionResult<OrderResponseDto>> GetOrderById(int id, CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetAdminOrderByIdQuery { OrderId = id });
+        var result = await _mediator.Send(new GetAdminOrderByIdQuery { OrderId = id }, ct);
 
         if (result == null)
             return NotFound();
@@ -56,7 +56,7 @@ public class AdminOrdersController : ControllerBase
     }
 
     [HttpPost("ship/{orderId}")]
-    public async Task<IActionResult> ShipOrder(int orderId)
+    public async Task<IActionResult> ShipOrder(int orderId, CancellationToken ct)
     {
         var command = new InitiateShipmentCommand
         {
@@ -64,20 +64,20 @@ public class AdminOrdersController : ControllerBase
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }
 
     [HttpPost("deliver/{orderId}")]
-    public async Task<IActionResult> DeliverOrder(int orderId)
+    public async Task<IActionResult> DeliverOrder(int orderId, CancellationToken ct)
     {
         var command = new DeliverOrderCommand { 
             OrderId = orderId,
             BaseUrl = $"{Request.Scheme}://{Request.Host}"
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }

@@ -1,6 +1,5 @@
 ﻿using Application.DTOs.Email;
 using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.Exceptions;
@@ -87,7 +86,7 @@ public class RespondToReviewHandler : IRequestHandler<RespondToReviewCommand>
         }
         catch (Exception ex)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
             _logger.LogWarning(ex, "Conflict responding to review {ReviewId}", review.Id);
             throw;
         }
@@ -114,10 +113,6 @@ public class RespondToReviewHandler : IRequestHandler<RespondToReviewCommand>
                 "Failed to queue review response email for {Email}", user.Email);
         }
 
-        // 9. ✅ Указываем префиксы для инвалидации
-        command.AddCachePrefix(CacheKeys.ReviewsForProduct(review.ProductId));
-        command.AddCachePrefix(CacheKeys.Product(review.ProductId));
-        command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
         _logger.LogInformation(
             "Admin {AdminId} responded to review {ReviewId}",

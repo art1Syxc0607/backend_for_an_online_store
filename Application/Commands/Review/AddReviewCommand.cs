@@ -18,13 +18,5 @@ public class AddReviewCommand : IRequest<int>, ICacheInvalidatingCommand
 
     public List<FileUploadDto>? Files { get; init; }
 
-
-    // ✅ Инвалидируем отзывы товара + сам товар (рейтинг изменился)
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ReviewsForProduct(ProductId),
-        CacheKeys.Product(ProductId),
-        CacheKeys.ProductsPrefix,  // список товаров (рейтинг)
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Reviews, CacheGroup.Products];
 }

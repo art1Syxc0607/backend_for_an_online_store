@@ -1,4 +1,5 @@
 ﻿import { useState } from 'react'
+import { isAxiosError } from 'axios'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOrderActions } from '../hooks/useOrderActions'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog'
@@ -54,12 +55,11 @@ export default function OrderActions({ orderId, status, size = 'md' }: Props) {
         e.stopPropagation()
         setError(null)
         try {
-            const result = await payOrder({ orderId, method: 0 })
-            if (result.paymentUrl) {
-                window.location.href = result.paymentUrl
-            }
-        } catch (err: any) {
-            setError(err?.response?.data?.error ?? 'Ошибка оплаты')
+            await payOrder(orderId)
+        } catch (error) {
+            setError(isAxiosError<{ error?: string }>(error)
+                ? error.response?.data?.error ?? 'Ошибка оплаты'
+                : 'Ошибка оплаты')
         }
     }
 
@@ -104,13 +104,17 @@ export default function OrderActions({ orderId, status, size = 'md' }: Props) {
                 onClick={(e) => e.stopPropagation()}
             >
                 {status === 'Pending' && (
-                    <button
-                        onClick={handlePay}
-                        disabled={isPaying}
-                        className={`${sizeClasses} bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 font-medium transition`}
-                    >
-                        {isPaying ? '...' : '💳 Оплатить'}
-                    </button>
+                    <div className="flex flex-col items-start gap-1">
+                        <button
+                            type="button"
+                            onClick={handlePay}
+                            disabled={isPaying || isCancelling}
+                            className={`${sizeClasses} bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 font-medium transition`}
+                        >
+                            {isPaying ? 'Оплачиваем…' : 'Демо-оплата'}
+                        </button>
+                        <span className="text-xs text-gray-500">Деньги не списываются</span>
+                    </div>
                 )}
 
                 {status === 'Delivered' && (
@@ -125,6 +129,7 @@ export default function OrderActions({ orderId, status, size = 'md' }: Props) {
                 {(status === 'Pending' || status === 'Paid') && (
                     <button
                         onClick={() => setDialog('cancel')}
+                        disabled={isPaying}
                         className={`${sizeClasses} bg-red-500 text-white rounded-lg hover:bg-red-600 font-medium transition`}
                     >
                         ❌ Отменить

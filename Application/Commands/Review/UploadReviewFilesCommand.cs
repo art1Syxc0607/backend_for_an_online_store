@@ -1,5 +1,4 @@
-﻿using Application.Common.Caching;
-using Application.DTOs.File;
+﻿using Application.DTOs.File;
 using Application.Interfaces.Caching;
 using MediatR;
 
@@ -11,12 +10,5 @@ public class UploadReviewFilesCommand : IRequest<List<FileUploadResponseDto>>, I
     public int UserId { get; init; }  // ✅ добавили для проверки владельца
     public List<FileUploadDto> Files { get; init; } = new();
 
-
-    private readonly CacheInvalidationContext _cacheContext = new();
-
-    public IEnumerable<string> CachePrefixesToInvalidate
-        => _cacheContext.GetPrefixes();
-
-    internal void AddCachePrefix(string prefix)
-        => _cacheContext.AddPrefix(prefix);
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Reviews, CacheGroup.Products];
 }

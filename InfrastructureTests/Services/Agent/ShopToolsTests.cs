@@ -1,7 +1,6 @@
 ﻿// InfrastructureTests/Services/Agent/ShopToolsTests.cs
-using Application.DTOs;
+using Application.Common;
 using Application.DTOs.Product;
-using Application.Enums;
 using Application.Interfaces;
 using FluentAssertions;
 using Infrastructure.Services.Agent;
@@ -48,18 +47,15 @@ public class ShopToolsTests
     public async Task GetAllProductsAsync_WhenProductsExist_ReturnsFormattedList()
     {
         // Arrange
-        var products = new List<Domain.Entities.Product>
+        var products = new List<ProductResponseDto>
         {
-            new(name: "iPhone 15", price: 99999m, purchasePrice: 99900m, stockQuantity: 10, 
-            description: "iPhone 15"),
-
-            new(name: "Samsung S24", price: 79999m, purchasePrice: 79900m, stockQuantity: 10,
-            description: "Samsung S24")
+            new() { Name = "iPhone 15", Price = 99999m, StockQuantity = 10 },
+            new() { Name = "Samsung S24", Price = 79999m, StockQuantity = 10 }
         };
 
         _productRepoMock
             .Setup(r => r.GetAllProductsAsync(1, 20, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((products, 10));
+            .ReturnsAsync(PagedResult<ProductResponseDto>.Create(products, 10, 1, 20));
 
         // Act
         var result = await _shopTools.GetAllProductsAsync(1, 20, CancellationToken.None);
@@ -77,7 +73,7 @@ public class ShopToolsTests
         // Arrange
         _productRepoMock
             .Setup(r => r.GetAllProductsAsync(1, 20, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((new List<Domain.Entities.Product>(), 20));
+            .ReturnsAsync(PagedResult<ProductResponseDto>.Empty(1, 20));
 
         // Act
         var result = await _shopTools.GetAllProductsAsync(1, 20, CancellationToken.None);
@@ -105,25 +101,11 @@ public class ShopToolsTests
     public async Task SearchProductsAsync_WhenValidQuery_ReturnsResults()
     {
         // Arrange
-        var products = new List<Domain.Entities.Product>
-        {
-            new(name: "iPhone 15", price: 99999m, purchasePrice: 99900m, stockQuantity: 10,
-            description: "iPhone 15")
-        };
+        var products = new List<ProductSearchResultDto> { new("iPhone 15", 99999m, 10) };
 
         _productRepoMock
-            .Setup(r => r.GetProductsFilter(
-                It.IsAny<int?>(),           // CategoryId
-                "iPhone",                   // SearchText
-                It.IsAny<decimal?>(),       // PriceLimitMax
-                It.IsAny<decimal?>(),       // PriceLimitMin
-                It.IsAny<bool?>(),          // OnlyAvailable
-                It.IsAny<int?>(),           // pageNumber
-                It.IsAny<int?>(),           // pageSize
-                It.IsAny<SortProductBy?>(), // sortBy
-                It.IsAny<bool>(),           // SortDesc
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((products, 100));
+            .Setup(r => r.SearchProductsAsync("iPhone", 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(products);
 
         // Act
         var result = await _shopTools.SearchProductsAsync("iPhone");

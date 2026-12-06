@@ -22,11 +22,5 @@ public class AddProductCommand : IRequest<int>, ICacheInvalidatingCommand
 
     public List<FileUploadDto>? Files { get; init; }
 
-
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

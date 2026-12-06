@@ -8,7 +8,6 @@ using Microsoft.Agents.AI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Infrastructure.Services.Agent;
@@ -27,7 +26,8 @@ public class AgentService
     // Запись удаляется, когда с ней больше никто не работает, чтобы словарь
     // не рос бесконечно. Работает в пределах одного процесса; между
     // инстансами дополнительно защищает xmin.
-    private static readonly ConcurrentDictionary<string, SessionLockEntry> _sessionLocks = new();
+    private static readonly Dictionary<string, SessionLockEntry> _sessionLocks = new();
+    private static readonly object _locker = new();
 
     private sealed class SessionLockEntry
     {
@@ -37,20 +37,16 @@ public class AgentService
 
     private static SessionLockEntry AcquireEntry(string sessionId)
     {
-        while (true)
+        lock (_locker)
         {
-            var entry = _sessionLocks.GetOrAdd(sessionId, _ => new SessionLockEntry());
-            Interlocked.Increment(ref entry.References);
-
-            // The entry may have been removed between GetOrAdd and the
-            // increment; in that case retry with (or create) the current one.
-            if (_sessionLocks.TryGetValue(sessionId, out var current)
-                && ReferenceEquals(current, entry))
+            if (!_sessionLocks.TryGetValue(sessionId, out var entry))
             {
-                return entry;
+                entry = new SessionLockEntry();
+                _sessionLocks.Add(sessionId, entry);
             }
 
-            Interlocked.Decrement(ref entry.References);
+            entry.References++;
+            return entry;
         }
     }
 
@@ -62,10 +58,11 @@ public class AgentService
 
     private static void DropReference(string sessionId, SessionLockEntry entry)
     {
-        if (Interlocked.Decrement(ref entry.References) == 0)
+        lock (_locker)
         {
-            _sessionLocks.TryRemove(
-                new KeyValuePair<string, SessionLockEntry>(sessionId, entry));
+            entry.References--;
+            if (entry.References == 0)
+                _sessionLocks.Remove(sessionId);
         }
     }
 
@@ -191,10 +188,10 @@ public class AgentService
         string responseText;
         try
         {
-            var response = await _agent.RunAsync(request.Message, agentSession);
+            var response = await _agent.RunAsync(request.Message, agentSession, cancellationToken: ct);
             responseText = response.Text;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.LogError(ex, "Agent RunAsync failed for session {SessionId}", sessionId);
             throw new DomainException("ИИ-помощник временно недоступен. Попробуйте позже.");
@@ -221,13 +218,13 @@ public class AgentService
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
             _logger.LogWarning(ex, "Concurrency conflict for session {SessionId}", sessionId);
             throw new DomainException("Разговор был обновлён другим запросом. Повторите попытку.");
         }
         catch
         {
-            await _unitOfWork.RollbackTransactionAsync(ct);
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
             throw;
         }
 

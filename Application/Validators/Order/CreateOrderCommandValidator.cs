@@ -22,6 +22,7 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
             .NotEmpty().WithMessage("Base URL is required");
 
         RuleFor(x => x.Items)
+            .Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("Items are required")
             .Must(items => items.Count > 0).WithMessage("At least one item is required")
             .Must(items => items.Count <= MaxItems).WithMessage($"Maximum {MaxItems} items per order");

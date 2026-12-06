@@ -25,6 +25,8 @@ public class GetProductsFilterCommand : IRequest<PagedResult<ProductResponseDto>
     //public bool? OnlyOutOfUserCart { get; init; } = false;
 
     // ✅ Кэш-ключ
+    public CacheGroup Group => CacheGroup.Products;
+
     public string CacheKey
     {
         get

@@ -1,5 +1,4 @@
-﻿using Application.Common.Caching;
-using Application.DTOs.Product;
+﻿using Application.DTOs.Product;
 using Application.Interfaces.Caching;
 using MediatR;
 using System;
@@ -16,13 +15,5 @@ public class DeleteReviewFilesCommand : IRequest<DeleteFilesResponseDto>, ICache
     public int UserId { get; set; }
     public List<string> FileUrls { get; init; } = new(); // список URL для удаления
 
-    // ✅ Внутренний контекст — Handler заполняет, Behavior читает
-    private readonly CacheInvalidationContext _cacheContext = new();
-
-    public IEnumerable<string> CachePrefixesToInvalidate
-        => _cacheContext.GetPrefixes();
-
-    // ✅ Helper для Handler'а
-    internal void AddCachePrefix(string prefix)
-        => _cacheContext.AddPrefix(prefix);
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Reviews, CacheGroup.Products];
 }

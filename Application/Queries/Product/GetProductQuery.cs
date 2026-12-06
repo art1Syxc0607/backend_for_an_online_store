@@ -14,6 +14,8 @@ public class GetProductQuery : IRequest<ProductResponseDto>, ICacheableQuery
 {
     public int Id { get; set; }
 
+    public CacheGroup Group => CacheGroup.Products;
+
     public string CacheKey
     {
         get
@@ -22,6 +24,5 @@ public class GetProductQuery : IRequest<ProductResponseDto>, ICacheableQuery
         }
     }
 
-    // ✅ TTL — 5 минут
     public TimeSpan? CacheDuration => TimeSpan.FromMinutes(15);
 }

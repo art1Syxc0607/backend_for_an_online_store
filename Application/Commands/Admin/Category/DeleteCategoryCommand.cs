@@ -12,9 +12,5 @@ public class DeleteCategoryCommand : IRequest, ICacheInvalidatingCommand
 {
     public int CategoryId { get; set; }
 
-    // ✅ Инвалидируем кэш 
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.CategoriesPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Categories, CacheGroup.Products];
 }

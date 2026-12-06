@@ -13,6 +13,7 @@ public class ValidationBehaviorTests
     private sealed class TestRequest
     {
         public string Name { get; init; } = string.Empty;
+        public string Email { get; init; } = string.Empty;
     }
 
     private sealed class TestRequestValidator : AbstractValidator<TestRequest>
@@ -90,5 +91,21 @@ public class ValidationBehaviorTests
         exception.Which.Errors.Should().ContainSingle(e =>
             e.Field == "Name" && e.Message == "Name is required");
         nextCalled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_WhenMultipleValidatorsFail_ReturnsEachErrorOnce()
+    {
+        var emailValidator = new InlineValidator<TestRequest>();
+        emailValidator.RuleFor(request => request.Email).NotEmpty().WithMessage("Email is required");
+        var behavior = CreateBehavior(new TestRequestValidator(), emailValidator);
+
+        var exception = await Assert.ThrowsAsync<DomainValidationException>(() =>
+            behavior.Handle(new TestRequest(), _ => throw new InvalidOperationException("Handler should not run"),
+                CancellationToken.None));
+
+        Assert.Collection(exception.Errors,
+            error => Assert.Equal("Name", error.Field),
+            error => Assert.Equal("Email", error.Field));
     }
 }

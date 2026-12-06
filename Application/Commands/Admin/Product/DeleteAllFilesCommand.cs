@@ -12,10 +12,5 @@ public class DeleteAllFilesCommand : IRequest, ICacheInvalidatingCommand
 {
     public int ProductId { get; init; }
 
-    // ✅ Инвалидируем весь кэш товаров
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.ProductsPrefix,
-        CacheKeys.PopularProductsPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

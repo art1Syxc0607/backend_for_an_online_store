@@ -14,9 +14,5 @@ public class AddCategoryCommand : IRequest<int>, ICacheInvalidatingCommand
     public string Name { get;  set; }
     public string? Description { get;  set; }
 
-    // ✅ Инвалидируем кэш 
-    public IEnumerable<string> CachePrefixesToInvalidate => new[]
-    {
-        CacheKeys.CategoriesPrefix
-    };
+    public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Categories];
 }

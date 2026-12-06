@@ -196,7 +196,8 @@ using (var scope = app.Services.CreateScope())
         }
 
         // ✅ 1. Базовый seed (admin, роли, категории)
-        await SeedData.InitializeAsync(context, passwordHasher);
+        await SeedData.InitializeAsync(context, passwordHasher,
+            app.Configuration["ADMIN_PASSWORD"], app.Configuration.GetValue<bool>("Demo:Enabled"));
         logger.LogInformation("✅ Base data initialized");
 
         // ✅ 2. Товары — 1000 штук

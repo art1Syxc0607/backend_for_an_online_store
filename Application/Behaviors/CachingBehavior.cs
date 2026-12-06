@@ -38,17 +38,19 @@ public class CachingBehavior<TRequest, TResponse>
         }
 
         var requestName = typeof(TRequest).Name;
-        var cacheKey = cacheableQuery.CacheKey;
         var duration = cacheableQuery.CacheDuration ?? TimeSpan.FromMinutes(10);
 
         // 1. Пробуем получить из кэша
-        var cached = await _cache.GetAsync<TResponse>(cacheKey, ct);
-        if (cached != null)
+        if (duration <= TimeSpan.Zero)
+            return await next();
+
+        var cacheKey = _cache.CaptureKey(cacheableQuery.Group, cacheableQuery.CacheKey);
+        if (_cache.TryGet<TResponse>(cacheKey, out var cached))
         {
             _logger.LogInformation(
                 "🎯 Cache HIT: {RequestName} ({CacheKey})",
                 requestName, cacheKey);
-            return cached;
+            return cached!;
         }
 
         _logger.LogInformation(
@@ -65,9 +67,9 @@ public class CachingBehavior<TRequest, TResponse>
             requestName, sw.ElapsedMilliseconds);
 
         // 3. Сохраняем в кэш (только если результат не null)
-        if (response != null && duration > TimeSpan.Zero)
+        if (response != null)
         {
-            await _cache.SetAsync(cacheKey, response, duration, ct);
+            _cache.Set(cacheKey, response, duration);
 
             _logger.LogInformation(
                 "💾 Cache SET: {RequestName} ({CacheKey}), TTL {TTL}",

@@ -1,4 +1,5 @@
-﻿using Application.Interfaces;
+﻿using Application.Interfaces.Caching;
+using Application.Interfaces;
 using Domain.Enums;
 using Domain.Exceptions;
 using Microsoft.Extensions.Configuration;
@@ -14,6 +15,7 @@ public class ExpiredOrdersCleanupTask : ICleanupTask
     private readonly IProductRepository _productRepository;
     private readonly IEmailBackgroundService _emailService;
     private readonly IEmailTemplateService _emailTemplate;
+    private readonly ICacheService _cache;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
     private readonly ExpiredOrdersOptions _options;
@@ -28,6 +30,7 @@ public class ExpiredOrdersCleanupTask : ICleanupTask
         IEmailBackgroundService emailService,
         IEmailTemplateService emailTemplate,
         IUnitOfWork unitOfWork,
+        ICacheService cache,
         IConfiguration configuration,
         IOptions<ExpiredOrdersOptions> options,
         ILogger<ExpiredOrdersCleanupTask> logger)
@@ -37,6 +40,7 @@ public class ExpiredOrdersCleanupTask : ICleanupTask
         _emailService = emailService;
         _emailTemplate = emailTemplate;
         _unitOfWork = unitOfWork;
+        _cache = cache;
         _configuration = configuration;
         _options = options.Value;
         _logger = logger;
@@ -99,6 +103,7 @@ public class ExpiredOrdersCleanupTask : ICleanupTask
 
                     await _unitOfWork.SaveChangesAsync(ct);
                     await _unitOfWork.CommitTransactionAsync(ct);
+                    _cache.Invalidate(CacheGroup.Products);
 
                     // Commit succeeded: detach the tracked graph so the next
                     // order starts clean. The email below only reads in-memory data.

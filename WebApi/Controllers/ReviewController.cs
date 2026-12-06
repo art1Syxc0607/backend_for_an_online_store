@@ -28,14 +28,14 @@ public class ReviewController : ControllerBase
 
     [Authorize]
     [HttpGet()] 
-    public async Task<ActionResult<List<ReviewResponseDto>>> GetAllUserReviews()
+    public async Task<ActionResult<List<ReviewResponseDto>>> GetAllUserReviews(CancellationToken ct)
     {
         var command = new GetUserReviewsQuery
         {
             UserId = GetCurrentUserId()
         };
 
-        var reviewsdto =  await _mediator.Send(command);
+        var reviewsdto =  await _mediator.Send(command, ct);
 
         return reviewsdto;
     }
@@ -62,7 +62,7 @@ public class ReviewController : ControllerBase
             PageSize = dto.PageSize
         };
 
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(query, ct);
 
         return result;
     }
@@ -70,7 +70,7 @@ public class ReviewController : ControllerBase
     [Authorize]
     [HttpPost]
     [Consumes("multipart/form-data")]
-    public async Task<ActionResult<int>> LeaveComment([FromForm] AddReviewDto dto)
+    public async Task<ActionResult<int>> LeaveComment([FromForm] AddReviewDto dto, CancellationToken ct)
     {
         var validationError = FileUploadValidation.Validate(dto.Files);
         if (validationError != null)
@@ -92,12 +92,12 @@ public class ReviewController : ControllerBase
             }).ToList(),
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [Authorize]
     [HttpPut()]
-    public async Task<IActionResult> EditReview([FromBody] EditReviewDto dto)
+    public async Task<IActionResult> EditReview([FromBody] EditReviewDto dto, CancellationToken ct)
     {
         var command = new EditReviewCommamd
         {
@@ -107,7 +107,7 @@ public class ReviewController : ControllerBase
             NewText = dto.NewText,
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }
@@ -118,7 +118,8 @@ public class ReviewController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<List<Application.DTOs.File.FileUploadResponseDto>>> UploadFiles(
     int reviewId,
-    [FromForm] List<IFormFile> files)
+    [FromForm] List<IFormFile> files,
+        CancellationToken ct)
     {
         var validationError = FileUploadValidation.Validate(files, required: true);
         if (validationError != null)
@@ -137,7 +138,7 @@ public class ReviewController : ControllerBase
             }).ToList()
         };
 
-        var result = await _mediator.Send(command);
+        var result = await _mediator.Send(command, ct);
         return Ok(result);
     }
 
@@ -158,7 +159,7 @@ public class ReviewController : ControllerBase
 
     [Authorize(Roles = "User")]
     [HttpDelete("{reviewId}/files")]
-    public async Task<DeleteFilesResponseDto> DeleteReviewFiles([FromBody] List<string> urls, int reviewId)
+    public async Task<DeleteFilesResponseDto> DeleteReviewFiles([FromBody] List<string> urls, int reviewId, CancellationToken ct)
     {
         var command = new DeleteReviewFilesCommand
         {
@@ -167,7 +168,7 @@ public class ReviewController : ControllerBase
             FileUrls = urls
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     private int GetCurrentUserId()

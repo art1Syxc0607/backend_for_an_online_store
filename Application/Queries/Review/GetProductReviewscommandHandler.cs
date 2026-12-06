@@ -31,7 +31,7 @@ public class GetProductReviewscommandHandler : IRequestHandler<GetProductReviews
 
     public async Task<PagedResult<ReviewResponseDto>> Handle(GetProductReviewsQuery query, CancellationToken ct)
     {
-        if (!await _productRepository.ProductExist(query.ProductId)) throw new DomainException("No such product");
+        if (!await _productRepository.ProductExist(query.ProductId, ct)) throw new DomainException("No such product");
 
         // 1. Репозиторий возвращает PagedResult<Review>
         var pagedReviews = await _reviewRepository

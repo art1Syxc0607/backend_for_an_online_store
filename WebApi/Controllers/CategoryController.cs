@@ -19,22 +19,22 @@ public class CategoryController : ControllerBase
         => _mediator = mediator;
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<CategoryResponseDto>> GetCategoryById(int id)
+    public async Task<ActionResult<CategoryResponseDto>> GetCategoryById(int id, CancellationToken ct)
     {
         var command = new GetCategoryCommand
         {
             Id = id
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<CategoryResponseDto>>> GetAllCategories()
+    public async Task<ActionResult<List<CategoryResponseDto>>> GetAllCategories(CancellationToken ct)
     {
         var command = new GetAllCategoriesQueries();
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
 }

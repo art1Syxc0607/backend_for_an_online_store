@@ -155,24 +155,21 @@ public static class DependencyInjection
 
         // AI, Agent
         // 1. Регистрируем IChatClient (один раз, как Singleton)
-        var groqApiKey = Environment.GetEnvironmentVariable("GROQ_API_KEY") ?? "gsk_...";
-        // Проверяем наличие ключа и выбрасываем понятное исключение, если его нет
-        if (string.IsNullOrWhiteSpace(groqApiKey))
-        {
-            throw new InvalidOperationException(
-                "Переменная окружения GROQ_API_KEY не установлена. " +
-                "Задайте её командой: $env:GROQ_API_KEY='ваш_ключ'");
-        }
         services.AddSingleton<IChatClient>(sp =>
-            new OpenAIClient(
+        {
+            var groqApiKey = configuration["GROQ_API_KEY"];
+            if (string.IsNullOrWhiteSpace(groqApiKey))
+                throw new InvalidOperationException("Set GROQ_API_KEY to enable the AI assistant.");
+
+            return new OpenAIClient(
                 new ApiKeyCredential(groqApiKey),
                 new OpenAIClientOptions
                 {
                     Endpoint = new Uri("https://api.groq.com/openai/v1") // ← Адрес API Groq
                 })
                 .GetChatClient("openai/gpt-oss-120b")
-                .AsIChatClient()
-        );
+                .AsIChatClient();
+        });
 
         // ✅ ShopTools — Singleton (безопасно!)
         services.AddSingleton<ShopTools>();

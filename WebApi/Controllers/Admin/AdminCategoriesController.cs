@@ -27,7 +27,7 @@ public class AdminCategoriesController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<int>> AddCategory([FromBody] AddCategoryDto dto)
+    public async Task<ActionResult<int>> AddCategory([FromBody] AddCategoryDto dto, CancellationToken ct)
     {
         var command = new AddCategoryCommand
         {
@@ -35,11 +35,11 @@ public class AdminCategoriesController : ControllerBase
             Description = dto.Description,
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpPut]
-    public async Task<IActionResult> UpdateCategory([FromBody] UpdateCategoryDto dto)
+    public async Task<IActionResult> UpdateCategory([FromBody] UpdateCategoryDto dto, CancellationToken ct)
     {
         var command = new UpdateCategoryCommand
         {
@@ -48,20 +48,20 @@ public class AdminCategoriesController : ControllerBase
             CategoryName = dto.name
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }
 
     [HttpDelete("{catedoryId}")]
-    public async Task<IActionResult> DeleteCategory(int catedoryId)
+    public async Task<IActionResult> DeleteCategory(int catedoryId, CancellationToken ct)
     {
         var command = new DeleteCategoryCommand
         {
             CategoryId = catedoryId
         };
 
-        await _mediator.Send(command);
+        await _mediator.Send(command, ct);
 
         return Ok();
     }

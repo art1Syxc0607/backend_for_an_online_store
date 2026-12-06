@@ -7,6 +7,8 @@ namespace Application.Queries.Product;
 
 public class GetAllProductsCommand : IRequest<PagedResult<ProductResponseDto>>, ICacheableQuery
 {
+    public CacheGroup Group => CacheGroup.Products;
+
     public string CacheKey
     {
         get

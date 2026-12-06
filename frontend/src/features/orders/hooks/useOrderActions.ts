@@ -1,31 +1,21 @@
 ﻿import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { initiatePayment, receiveOrder, cancelOrder } from '../api/orderApi'
+import { payDemoOrder, receiveOrder, cancelOrder } from '../api/orderApi'
 
 export function useOrderActions() {
     const queryClient = useQueryClient()
 
     // ✅ Общая функция инвалидации
     const invalidateAll = (orderId: number) => {
-        // ✅ Все списки заказов
-        queryClient.invalidateQueries({
-            queryKey: ['order-history'],
-            exact: false,   // ← ВАЖНО: все ключи, начинающиеся с 'order-history'
-        })
-
-        // ✅ Конкретный заказ
-        queryClient.invalidateQueries({
-            queryKey: ['order', orderId],
-            exact: false,
-        })
+        return Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['order-history'] }),
+            queryClient.invalidateQueries({ queryKey: ['order', orderId] }),
+        ])
     }
 
     // ✅ Оплатить
     const payMutation = useMutation({
-        mutationFn: ({ orderId, method }: { orderId: number; method?: number }) =>
-            initiatePayment(orderId, method),
-        onSuccess: (_, variables) => {
-            invalidateAll(variables.orderId)
-        },
+        mutationFn: payDemoOrder,
+        onSuccess: (_, orderId) => invalidateAll(orderId),
     })
 
     // ✅ Получить

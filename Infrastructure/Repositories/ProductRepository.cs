@@ -1,37 +1,24 @@
 ﻿using Application.Commands.Product;
 using Application.Common;
+using Application.DTOs.Admin.Product;
 using Application.DTOs.Product;
-using Application.Enums;
 using Application.Interfaces;
 using Application.Queries.Admin.Dashboard;
+using Application.Queries.Admin.Product;
 using Application.Queries.Product;
 using Domain.Entities;
 using Domain.Enums;
 using Infrastructure.Data;
 using Infrastructure.Extensions;
-using MailKit.Search;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Drawing.Printing;
-using System.Globalization;
-using System.Linq;
 using System.Linq.Expressions;
-using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
-using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
 
 namespace Infrastructure.Repositories;
 
 public class ProductRepository : IProductRepository
 {
     private readonly AppDbContext _dpContext;
-    private readonly ILogger<ProductRepository> _logger;
-
-    public ProductRepository(AppDbContext dpContext, ILogger<ProductRepository> logger)
-    {
-        _dpContext = dpContext;
-        _logger = logger;
-    }
+    public ProductRepository(AppDbContext dpContext) => _dpContext = dpContext;
 
     public async Task<Product?> GetByIdAsync(int id, CancellationToken ct = default )
     {
@@ -100,237 +87,204 @@ public class ProductRepository : IProductRepository
         return product;
     }
 
-    public async Task<(List<Product> Items, int TotalCount)> GetAllProductsAsync(
-    int pageNumber,
-    int pageSize,
-    CancellationToken ct = default)
-    {
-        // 1. ✅ totalCount — отдельный запрос
-        var totalCount = await _dpContext.Products
-            .AsNoTracking()
-            .CountAsync(ct);
-
-        if (totalCount == 0)
+    private static readonly Expression<Func<Product, ProductResponseDto>> CatalogProduct = product =>
+        new ProductResponseDto
         {
-            return (new List<Product>(), 0);
-        }
+            Id = product.Id,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            StockQuantity = product.StockQuantity,
+            ReservedQuantity = product.ReservedQuantity,
+            AverageRating = product.Reviews.Where(review => review.Status == ReviewStatus.Approved)
+                .Average(review => (double?)review.Rating) ?? 0,
+            CountOfReviews = product.Reviews.Count(review => review.Status == ReviewStatus.Approved),
+            AmountOfRecieved = product.AmountOfReceived,
+            AmountOfPaid = product.AmountOfPaid,
+            AmountOfCanceled = product.AmountOfCanceled,
+            CountOfOrdersContainThisProduct = product.OrderItems.Count,
+            ImageUrls = product._imageUrls,
+            VideoUrls = product._videoUrls,
+            CreatedAt = product.CreatedAt,
+            UpdatedAt = product.UpdatedAt,
+            CategoryId = product.CategoryId,
+            CategoryName = product.Category == null ? null : product.Category.Name
+        };
 
-        // 2. ✅ Пагинация
-        var items = await _dpContext.Products
-            .AsNoTracking()
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+    private static readonly Expression<Func<Product, AdminProductDto>> AdminProduct = product =>
+        new AdminProductDto
+        {
+            Id = product.Id,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            PurchasePrice = product.PurchasePrice,
+            StockQuantity = product.StockQuantity,
+            ReservedQuantity = product.ReservedQuantity,
+            AvailableQuantity = product.StockQuantity - product.ReservedQuantity,
+            AverageRating = product.Reviews.Average(review => (double?)review.Rating) ?? 0,
+            CountOfReviews = product.Reviews.Count,
+            AmountOfRecieved = product.AmountOfReceived,
+            AmountOfPaid = product.AmountOfPaid,
+            AmountOfCanceled = product.AmountOfCanceled,
+            CountOfOrdersContainThisProduct = product.OrderItems.Count,
+            ImageUrls = product._imageUrls,
+            VideoUrls = product._videoUrls,
+            CreatedAt = product.CreatedAt,
+            UpdatedAt = product.UpdatedAt,
+            CategoryId = product.CategoryId,
+            CategoryName = product.Category == null ? null : product.Category.Name
+        };
+
+    public Task<ProductResponseDto?> GetCatalogProductAsync(int id, CancellationToken ct = default)
+        => _dpContext.Products.AsNoTracking().Where(product => product.Id == id)
+            .Select(CatalogProduct).SingleOrDefaultAsync(ct);
+
+    public Task<AdminProductDto?> GetAdminProductAsync(int id, CancellationToken ct = default)
+        => _dpContext.Products.AsNoTracking().Where(product => product.Id == id)
+            .Select(AdminProduct).SingleOrDefaultAsync(ct);
+
+    public Task<PagedResult<ProductResponseDto>> GetAllProductsAsync(
+        int pageNumber, int pageSize, CancellationToken ct = default)
+        => GetProductPageAsync(_dpContext.Products.AsNoTracking().OrderByDescending(product => product.CreatedAt),
+            CatalogProduct, pageNumber, pageSize, ct);
+
+    public Task<PagedResult<ProductResponseDto>> GetProductsFilter(
+        GetProductsFilterCommand command, CancellationToken ct = default)
+        => GetProductPageAsync(
+            FilterProducts(command.SearchText, command.CategoryId, command.PriceLimitMin, command.PriceLimitMax,
+                command.OnlyAvailable).ApplySorting(command.SortBy, command.SortDesc, approvedReviewsOnly: true),
+            CatalogProduct, command.PageNumber ?? 1, command.PageSize ?? 20, ct);
+
+    public Task<PagedResult<AdminProductDto>> GetAdminProductsAsync(
+        GetAdminProductsQuery query, CancellationToken ct = default)
+        => GetProductPageAsync(
+            FilterProducts(query.SearchText, query.CategoryId, query.PriceLimitMin, query.PriceLimitMax,
+                query.OnlyAvailable).ApplySorting(query.SortBy, query.SortDesc),
+            AdminProduct, query.PageNumber ?? 1, query.PageSize ?? 20, ct);
+
+    public Task<List<ProductSearchResultDto>> SearchProductsAsync(
+        string searchText, int maxResults, CancellationToken ct = default)
+        => FilterProducts(searchText)
+            .OrderBy(product => product.Name)
+            .ThenBy(product => product.Id)
+            .Take(maxResults)
+            .Select(product => new ProductSearchResultDto(
+                product.Name, product.Price, product.StockQuantity - product.ReservedQuantity))
             .ToListAsync(ct);
 
-        return (items, totalCount);
+    private IQueryable<Product> FilterProducts(
+        string? searchText, int? categoryId = null, decimal? minPrice = null, decimal? maxPrice = null,
+        bool? onlyAvailable = null)
+    {
+        var search = searchText?.ToLowerInvariant();
+        return _dpContext.Products.AsNoTracking()
+            .WhereIf(categoryId.HasValue, product => product.CategoryId == categoryId)
+            .WhereIf(!string.IsNullOrWhiteSpace(search), product =>
+                product.Name.ToLower().Contains(search!) ||
+                (product.Description != null && product.Description.ToLower().Contains(search!)))
+            .WhereIf(minPrice.HasValue, product => product.Price >= minPrice)
+            .WhereIf(maxPrice.HasValue, product => product.Price <= maxPrice)
+            .WhereIf(onlyAvailable == true, product => product.StockQuantity > product.ReservedQuantity);
+    }
+
+    private static async Task<PagedResult<T>> GetProductPageAsync<T>(
+        IOrderedQueryable<Product> query, Expression<Func<Product, T>> projection,
+        int pageNumber, int pageSize, CancellationToken ct)
+    {
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 50);
+
+        var totalCount = await query.CountAsync(ct);
+        var offset = (pageNumber - 1L) * pageSize;
+        if (offset >= totalCount)
+            return PagedResult<T>.Create([], totalCount, pageNumber, pageSize);
+
+        var items = await query.ThenBy(product => product.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(projection)
+            .ToListAsync(ct);
+        return PagedResult<T>.Create(items, totalCount, pageNumber, pageSize);
     }
 
     public async Task<int> AddProductAsync(Product product, CancellationToken ct = default)
     {
         await _dpContext.Products.AddAsync(product, ct);
-
         return product.Id;
-    }
-
-    public Task UpdateProductAsync(Product product, CancellationToken ct = default)
-    {
-        // The product is already tracked by EF. Calling DbSet.Update would mark
-        // every property as modified and could overwrite concurrent changes.
-        return Task.CompletedTask;
     }
 
     public Task DeleteProductAsync(Product product, CancellationToken ct = default)
     {
         _dpContext.Products.Remove(product);
-
         return Task.CompletedTask;
     }
 
-    public async Task<bool> ProductsExist(List<int> Ids, CancellationToken ct = default)
-    {
-        if (Ids == null || Ids.Count == 0)
-            return false;
-
-        // Количество существующих ID должно равняться количеству запрошенных
-        var count = await _dpContext.Products
-            .CountAsync(p => Ids.Contains(p.Id), ct);
-
-        return count == Ids.Count;
-    }
-
-    public async Task<bool> ProductExist(int id, CancellationToken ct = default)
-    {
-        return await _dpContext.Products.AnyAsync(p =>  id == p.Id);
-    }
-
-
-    public async Task<(List<Product> Items, int TotalCount)> GetProductsFilter(int? CategoryId = null, 
-        string? SearchText = null,
-    decimal? PriceLimitMax = null, decimal? PriceLimitMin = null, bool? OnlyAvailable = null,
-    int? pageNumber = null, int? pageSize = null,
-    SortProductBy? sortBy = SortProductBy.Name, bool SortDesc = true, CancellationToken ct = default)
-    {
-
-//        _logger.LogInformation("SearchText received: '{SearchText}', Length: {Length}",
-//command.SearchText ?? "NULL", command.SearchText?.Length ?? 0);
-
-        var search = _dpContext.Products
-            .Include(p => p.OrderItems)
-            .Include(p => p.Reviews)
-            .WhereIf(CategoryId != null, p => p.CategoryId == CategoryId)
-            .WhereIf(!string.IsNullOrWhiteSpace(SearchText), p =>
-                p.Name.ToLower().Contains(SearchText!.ToLower()) ||
-                (p.Description != null && p.Description.ToLower().Contains(SearchText.ToLower())))
-         //✅ ILIKE — регистронезависимый поиск(PostgreSQL)
-            //.WhereIf(!string.IsNullOrWhiteSpace(SearchText), p =>
-            //    EF.Functions.ILike(p.Name, $"%{SearchText}%") ||
-            //    (p.Description != null && EF.Functions.ILike(p.Description, $"%{SearchText}%")))
-            .WhereIf(PriceLimitMin != null, p => p.Price >= PriceLimitMin)
-            .WhereIf(PriceLimitMax != null, p => p.Price <= PriceLimitMax)
-            // ✅ OnlyAvailable=false/null означает "без фильтра", а не "как true"
-            .WhereIf(OnlyAvailable == true, p => p.StockQuantity - p.ReservedQuantity > 0);
-
-        var totalCount = search.Count();
-
-        var sortedQuery = search.ApplySorting(sortBy, SortDesc);
-
-        // Pagination
-        var paginatedproducts = pageNumber != null && pageSize != null ? sortedQuery
-            .Pagination(pageNumber.Value, pageSize.Value) : sortedQuery;
-
-        var items = await paginatedproducts.ToListAsync();
-
-        return (items, totalCount);
-    }
-
-    public async Task<(List<Product> Items, int TotalCount)> GetProductsFilter
-        (GetProductsFilterCommand command, 
-        CancellationToken ct = default)
-    {
-
-        //        _logger.LogInformation("SearchText received: '{SearchText}', Length: {Length}",
-        //command.SearchText ?? "NULL", command.SearchText?.Length ?? 0);
-
-        var search = _dpContext.Products
-            .Include(p => p.OrderItems)
-            .Include(p => p.Reviews)
-            .WhereIf(command.CategoryId != null, p => p.CategoryId == command.CategoryId)
-            .WhereIf(!string.IsNullOrWhiteSpace(command.SearchText), p =>
-                p.Name.ToLower().Contains(command.SearchText!.ToLower()) ||
-                (p.Description != null && p.Description.ToLower().Contains(command.SearchText.ToLower())))
-            //✅ ILIKE — регистронезависимый поиск(PostgreSQL)
-            //.WhereIf(!string.IsNullOrWhiteSpace(SearchText), p =>
-            //    EF.Functions.ILike(p.Name, $"%{SearchText}%") ||
-            //    (p.Description != null && EF.Functions.ILike(p.Description, $"%{SearchText}%")))
-            .WhereIf(command.PriceLimitMin != null, p => p.Price >= command.PriceLimitMin)
-            .WhereIf(command.PriceLimitMax != null, p => p.Price <= command.PriceLimitMax)
-            // ✅ OnlyAvailable=false/null означает "без фильтра", а не "как true"
-            .WhereIf(command.OnlyAvailable == true, p => p.StockQuantity - p.ReservedQuantity > 0);
-
-        var totalCount = search.Count();
-
-        var sortedQuery = search.ApplySorting(command.SortBy, command.SortDesc);
-
-        // Pagination
-        var paginatedproducts = command.PageNumber != null && command.PageSize != null ? sortedQuery
-            .Pagination(command.PageNumber.Value, command.PageSize.Value) : sortedQuery;
-
-        var items = await paginatedproducts.ToListAsync();
-
-        return (items, totalCount);
-    }
-
-    //admin
+    public Task<bool> ProductExist(int id, CancellationToken ct = default)
+        => _dpContext.Products.AnyAsync(product => product.Id == id, ct);
 
     public async Task<(List<PopularProductDto> Items, int TotalCount)>
         GetMostPopularProductsForThePeriodAsync(
             GetMostPopularProductsForThePeriodCommand command,
             CancellationToken ct = default)
     {
-        var endDate = DateTime.SpecifyKind(
-            command.LastDayOfThePeriod.Date,
-            DateTimeKind.Utc);
-        var startDate = DateTime.SpecifyKind(
-            command.FirstDayOfThePeriod.Date,
-            DateTimeKind.Utc);
+        // Подставляем параметры страницы по умолчанию.
         var pageNumber = command.PageNumber ?? 1;
         var pageSize = command.PageSize ?? 20;
 
-        // ✅ ОДИН SQL-запрос с группировкой
-        //var query = await _dpContext.OrderItems
-        //    .Where(oi => oi.Order.CreatedAt.Date >= startDate &&
-        //                 oi.Order.CreatedAt.Date <= endDate)
-        //    .GroupBy(oi => oi.ProductId)
-        //    .Select(gOfOi => new PopularProductDto
-        //    {
-        //        ProductId = gOfOi.Key,
-        //        // Используем проекцию внутри Select
-        //        Name = gOfOi.Select(oi => oi.Product.Name).FirstOrDefault(),
-        //        Description = gOfOi.Select(oi => oi.Product.Description).FirstOrDefault(),
-        //        Price = gOfOi.Select(oi => oi.Product.Price).FirstOrDefault(),
-        //        StockQuantity = gOfOi.Select(oi => oi.Product.StockQuantity).FirstOrDefault(),
-        //        ReservedQuantity = gOfOi.Select(oi => oi.Product.ReservedQuantity).FirstOrDefault(),
-        //        ImageUrls = gOfOi.Select(oi => oi.Product.ImageUrls.ToList()).FirstOrDefault(),
-        //        VideoUrls = gOfOi.Select(oi => oi.Product.VideoUrls.ToList()).FirstOrDefault(),
-        //        CategoryId = gOfOi.Select(oi => oi.Product.CategoryId).FirstOrDefault(),
-        //        CreatedAt = gOfOi.Select(oi => oi.Product.CreatedAt).FirstOrDefault(),
-        //        UpdatedAt = gOfOi.Select(oi => oi.Product.UpdatedAt).FirstOrDefault(),
+        // Используем один фильтр для подсчёта и выборки страницы.
+        var orderItems = GetOrderItemsInUtcDays(command.FirstDayOfThePeriod, command.LastDayOfThePeriod);
 
-        //        TotalPurchases = gOfOi.Sum(oi => oi.Quantity),
-        //        PresenceInOrders = gOfOi.Count()
-        //    })
-        //    .OrderByDescending(p => p.PresenceInOrders)
-        //    .Pagination(pageNumber, pageSize)
-        //    .ToListAsync(ct);
+        // Считаем уникальные товары по всему периоду. Это число нужно для расчёта страниц.
+        var totalCount = await orderItems.Select(item => item.ProductId).Distinct().CountAsync(ct);
 
-        // ═══════════════════════════════════════════
-        // 1. ✅ totalCount — ОТДЕЛЬНЫЙ запрос
-        // ═══════════════════════════════════════════
-        var totalCount = await _dpContext.OrderItems
-            .Where(oi => oi.CreatedAt.Date >= startDate
-                      && oi.CreatedAt.Date <= endDate)
-            .Select(oi => oi.ProductId)
-            .Distinct()
-            .CountAsync(ct);
-
-
-        // 1. Получаем агрегированные данные
-        var stats = await _dpContext.OrderItems
-            .Where(oi => oi.CreatedAt.Date >= startDate &&
-                         oi.CreatedAt.Date <= endDate)
-            .GroupBy(oi => oi.ProductId)
-            .Select(g => new // EF Core как-то сам подгрузить нужные поле в Order
+        // Группируем позиции по товару. Order хранит одну позицию на товар,
+        // поэтому число позиций в группе равно числу заказов с этим товаром.
+        var stats = await orderItems
+            .GroupBy(item => item.ProductId)
+            .Select(group => new
             {
-                ProductId = g.Key,
-                TotalAmountOfProductInOrders = g.Sum(oi => oi.Quantity),
-                PresenceOfProductInOrders = g.Count(),
-                // ✅ EF Core подгрузит ТОЛЬКО Order.Status
-                AmountOfPendingForThePeriod = g.Count(oi => oi.Order.Status == Domain.Enums.OrderStatus.Pending),
-                AmountOfPaidForThePeriod = g.Count(oi => oi.Order.Status == Domain.Enums.OrderStatus.Paid),
-                AmountOfShippedForThePeriod = g.Count(oi => oi.Order.Status == Domain.Enums.OrderStatus.Shipped),
-                AmountOfDeliveredForThePeriod = g.Count(oi => oi.Order.Status == Domain.Enums.OrderStatus.Delivered),
-                AmountOfReceivedForThePeriod = g.Count(oi => oi.Order.Status == Domain.Enums.OrderStatus.Received),
-                AmountOfCancelledForThePeriod = g.Count(oi => oi.Order.Status == Domain.Enums.OrderStatus.Cancelled),
+                ProductId = group.Key,
+                OrderedQuantity = group.Sum(item => item.Quantity),
+                OrderCount = group.Count(),
+                // Берём текущие статусы заказов, чьи позиции попали в период.
+                Pending = group.Count(item => item.Order.Status == OrderStatus.Pending),
+                Paid = group.Count(item => item.Order.Status == OrderStatus.Paid),
+                Shipped = group.Count(item => item.Order.Status == OrderStatus.Shipped),
+                Delivered = group.Count(item => item.Order.Status == OrderStatus.Delivered),
+                Received = group.Count(item => item.Order.Status == OrderStatus.Received),
+                Cancelled = group.Count(item => item.Order.Status == OrderStatus.Cancelled)
             })
-            .OrderByDescending(x => x.PresenceOfProductInOrders)
+            // Сначала идут товары с большим числом заказов. При равенстве ID
+            // задаёт стабильный порядок перед разбивкой на страницы.
+            .OrderByDescending(stat => stat.OrderCount)
+            .ThenBy(stat => stat.ProductId)
             .Pagination(pageNumber, pageSize)
             .ToListAsync(ct);
 
-        // 2. Загружаем только нужные продукты (по ID)
-        var productIds = stats.Select(x => x.ProductId).ToList();
+        // Если страница пуста, возвращаем общий счётчик без запроса к таблице товаров.
+        if (stats.Count == 0)
+            return ([], totalCount);
+
+        // Одним запросом загружаем карточки и считаем рейтинг по всем отзывам
+        // каждого товара на странице. Словарь связывает результат с агрегатами по ID.
+        var productIds = stats.Select(stat => stat.ProductId).ToList();
         var products = await _dpContext.Products
-            .Where(p => productIds.Contains(p.Id))
-            .ToListAsync(ct);
+            .AsNoTracking()
+            .Where(product => productIds.Contains(product.Id))
+            .Select(product => new
+            {
+                Product = product,
+                AverageRating = product.Reviews.Average(review => (double?)review.Rating) ?? 0,
+                ReviewCount = product.Reviews.Count
+            })
+            .ToDictionaryAsync(item => item.Product.Id, ct);
 
-        // 1. Создаём словарь: O(M) — один проход по products
-        var productDict = products.ToDictionary(p => p.Id);
-        //var statsDict = stats.ToDictionary(s => s.Id);
-
-        // 2. Проекция: O(N) — один проход по stats
+        // Собираем DTO в порядке ранжирования из запроса статистики.
         var items = stats.Select(stat =>
         {
-            var product = productDict[stat.ProductId]; // ← O(1)
+            var details = products[stat.ProductId];
+            var product = details.Product;
             return new PopularProductDto
             {
                 ProductId = stat.ProductId,
@@ -339,26 +293,25 @@ public class ProductRepository : IProductRepository
                 Price = product.Price,
                 StockQuantity = product.StockQuantity,
                 ReservedQuantity = product.ReservedQuantity,
-                ImageUrls = product.ImageUrls.ToList() ?? new List<string>(),
-                VideoUrls = product.VideoUrls.ToList() ?? new List<string>(),
-
-                // stat of product for the period: startDate - endDate
-                AmountOfPendingForThePeriod = stat.AmountOfPendingForThePeriod,
-                AmountOfPaidForThePeriod = stat.AmountOfPaidForThePeriod,
-                AmountOfShippedForThePeriod = stat.AmountOfShippedForThePeriod,
-                AmountOfDeliveredForThePeriod = stat.AmountOfDeliveredForThePeriod,
-                AmountOfReceivedForThePeriod = stat.AmountOfReceivedForThePeriod,
-                AmountOfCancelledForThePeriod = stat.AmountOfCancelledForThePeriod,
-
+                ImageUrls = product.ImageUrls.ToList(),
+                VideoUrls = product.VideoUrls.ToList(),
                 CategoryId = product.CategoryId,
                 CreatedAt = product.CreatedAt,
                 UpdatedAt = product.UpdatedAt,
-                TotalPurchases = stat.TotalAmountOfProductInOrders,
-                PresenceInOrders = stat.PresenceOfProductInOrders
+
+                // Статистика за выбранные даты. TotalPurchases содержит число заказанных единиц.
+                AmountOfPendingForThePeriod = stat.Pending,
+                AmountOfPaidForThePeriod = stat.Paid,
+                AmountOfShippedForThePeriod = stat.Shipped,
+                AmountOfDeliveredForThePeriod = stat.Delivered,
+                AmountOfReceivedForThePeriod = stat.Received,
+                AmountOfCancelledForThePeriod = stat.Cancelled,
+                TotalPurchases = stat.OrderedQuantity,
+                PresenceInOrders = stat.OrderCount,
+                AverageRating = Math.Round(details.AverageRating, 2),
+                ReviewCount = details.ReviewCount
             };
         }).ToList();
-        // стоит добавить индексы на 
-        //на CreatedAt в OrderItems, на ProductId в OrderItems 
 
         return (items, totalCount);
     }
@@ -367,17 +320,17 @@ public class ProductRepository : IProductRepository
     GetMostPopularProductsForThePeriodForUserCommand command,
     CancellationToken ct = default)
     {
-        var firstDay = command.FirstDayOfThePeriod.Date;
-        var lastDay = command.LastDayOfThePeriod.Date;
         var pageNumber = Math.Max(1, command.PageNumber ?? 1);
         var pageSize = Math.Clamp(command.PageSize ?? 20, 1, 50);
+        var totalCatalogCount = await _dpContext.Products.CountAsync(ct);
+        var offset = (pageNumber - 1L) * pageSize;
+        if (offset >= totalCatalogCount)
+            return PagedResult<PopularProductDto>.Create([], totalCatalogCount, pageNumber, pageSize);
 
         // ═══════════════════════════════════════════
         // 1. ✅ Товары с PresenceInOrders за период
         // ═══════════════════════════════════════════
-        var popularStats = await _dpContext.OrderItems
-            .Where(oi => oi.CreatedAt.Date >= firstDay
-                      && oi.CreatedAt.Date <= lastDay)
+        var popularStats = await GetOrderItemsInUtcDays(command.FirstDayOfThePeriod, command.LastDayOfThePeriod)
             .GroupBy(oi => oi.ProductId)
             .Select(g => new
             {
@@ -399,20 +352,16 @@ public class ProductRepository : IProductRepository
             })
             .OrderByDescending(x => x.PresenceInOrders)
             .ThenByDescending(x => x.TotalPurchases)
+            .ThenBy(x => x.ProductId)
             .ToListAsync(ct);
 
         var popularIds = popularStats.Select(s => s.ProductId).ToList();
         var popularCount = popularStats.Count;
 
         // ═══════════════════════════════════════════
-        // 2. ✅ Общее количество ВСЕХ товаров каталога
-        // ═══════════════════════════════════════════
-        var totalCatalogCount = await _dpContext.Products.CountAsync(ct);
-
-        // ═══════════════════════════════════════════
         // 3. ✅ Определяем, ЧТО попадает на страницу
         // ═══════════════════════════════════════════
-        var skip = (pageNumber - 1) * pageSize;
+        var skip = (int)offset;
         var take = pageSize;
 
         // ✅ Сколько товаров взять из популярных
@@ -447,6 +396,7 @@ public class ProductRepository : IProductRepository
                 .OrderByDescending(p => p.AmountOfPaid)   // ← по общим покупкам
                 .ThenByDescending(p => p.AmountOfReceived)
                 .ThenByDescending(p => p.CreatedAt)
+                .ThenBy(p => p.Id)
                 .Skip(catalogSkip)
                 .Take(catalogTake)
                 .ToListAsync(ct);
@@ -463,7 +413,7 @@ public class ProductRepository : IProductRepository
         var popularDict = popularProducts.ToDictionary(p => p.Id);
 
         // ═══════════════════════════════════════════
-        // 7. ✅ Статистика отзывов (1 запрос)
+        // 7. Статистика по отзывам, видимым в карточке товара.
         // ═══════════════════════════════════════════
         var allProductIds = pagedStatsIds
             .Concat(catalogProducts.Select(p => p.Id))
@@ -471,7 +421,7 @@ public class ProductRepository : IProductRepository
 
         var reviewStats = await _dpContext.Reviews
             .AsNoTracking()
-            .Where(r => allProductIds.Contains(r.ProductId))
+            .Where(r => allProductIds.Contains(r.ProductId) && r.Status == ReviewStatus.Approved)
             .GroupBy(r => r.ProductId)
             .Select(g => new
             {
@@ -580,30 +530,25 @@ public class ProductRepository : IProductRepository
             .Concat(catalogDtos)
             .ToList();
 
-        // ✅ Общий totalCount = популярные + остальной каталог
-        var totalCount = popularCount + (totalCatalogCount - popularCount);
-
         return PagedResult<PopularProductDto>.Create(
             result,
-            totalCount,
+            totalCatalogCount,
             pageNumber,
             pageSize);
     }
 
-    private int GetDateSpan(DateSpan span, DateTime referenceDate) // учитывает что за тип года, сколь
-        // ко дней в месяце и тд
+    private IQueryable<OrderItem> GetOrderItemsInUtcDays(DateTime firstDay, DateTime lastDay)
     {
+        var startDate = DateTime.SpecifyKind(firstDay.Date, DateTimeKind.Utc);
+        var orderItems = _dpContext.OrderItems.Where(item => item.CreatedAt >= startDate);
 
-        return span switch
-        {
-            DateSpan.Day => TimeSpan.FromDays(1).Days,
-            DateSpan.Week => TimeSpan.FromDays(7).Days,
-            DateSpan.HalfOfMonth => TimeSpan.FromDays(15).Days,
-            DateSpan.Month => (referenceDate.AddMonths(1) - referenceDate).Days,
-            DateSpan.HalfOfYear => (referenceDate.AddMonths(6) - referenceDate).Days,
-            DateSpan.Year => (referenceDate.AddYears(1) - referenceDate).Days,
-            _ => TimeSpan.Zero.Days
-        };
+        // Полночь следующего дня включает последний день целиком.
+        // У максимальной даты DateTime следующего дня нет.
+        if (lastDay.Date == DateTime.MaxValue.Date)
+            return orderItems;
+
+        var endDateExclusive = DateTime.SpecifyKind(lastDay.Date.AddDays(1), DateTimeKind.Utc);
+        return orderItems.Where(item => item.CreatedAt < endDateExclusive);
     }
 
     public async Task<List<Product>> GetLowStockProductsAsync(

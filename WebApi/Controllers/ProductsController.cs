@@ -42,12 +42,12 @@ public class ProductsController : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
+        var today = DateTime.UtcNow.Date;
 
         var command = new GetMostPopularProductsForThePeriodForUserCommand
         {
-            LastDayOfThePeriod = now,
-            FirstDayOfThePeriod = now.AddDays(-14),
+            LastDayOfThePeriod = today,
+            FirstDayOfThePeriod = today.AddDays(-13),
             PageNumber = pageNumber,
             PageSize = pageSize
         };
@@ -57,28 +57,28 @@ public class ProductsController : ControllerBase
     }
 
     [HttpGet("{productId}")]
-    public async Task<ActionResult<ProductResponseDto>> GetProductAsync(int productId)
+    public async Task<ActionResult<ProductResponseDto>> GetProductAsync(int productId, CancellationToken ct)
     {
         var command = new GetProductQuery
         {
             Id = productId
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     [HttpGet]
-    public async Task<ActionResult<PagedResult<ProductResponseDto>>> GetAllProductsAsync()
+    public async Task<ActionResult<PagedResult<ProductResponseDto>>> GetAllProductsAsync(CancellationToken ct)
     {
         var command = new GetAllProductsCommand();
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
 
     // ========== Фильтрация и Поиск, Сортировка, Плагинация ==========
     [HttpGet("filter")]
-    public async Task<ActionResult<PagedResult<ProductResponseDto>>> GetProductsFilter([FromQuery] ProductFilterDto dto)
+    public async Task<ActionResult<PagedResult<ProductResponseDto>>> GetProductsFilter([FromQuery] ProductFilterDto dto, CancellationToken ct)
     {
         var command = new GetProductsFilterCommand
         {
@@ -93,7 +93,7 @@ public class ProductsController : ControllerBase
             SortDesc = dto.SortDesc
         };
 
-        return await _mediator.Send(command);
+        return await _mediator.Send(command, ct);
     }
 
     private int GetCurrentUserId()

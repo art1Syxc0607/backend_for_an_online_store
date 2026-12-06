@@ -77,6 +77,8 @@ public class GetProductReviewsQuery : IRequest<PagedResult<ReviewResponseDto>>, 
     // Кэширование
     // ═══════════════════════════════════════════
 
+    public CacheGroup Group => CacheGroup.Reviews;
+
     public string CacheKey
     {
         get
@@ -95,8 +97,8 @@ public class GetProductReviewsQuery : IRequest<PagedResult<ReviewResponseDto>>, 
             if (HasMedia.HasValue) parts.Add($"media{(HasMedia.Value ? "1" : "0")}");
             if (IsVerifiedPurchase.HasValue) parts.Add($"verified{(IsVerifiedPurchase.Value ? "1" : "0")}");
             if (HasAdminResponse.HasValue) parts.Add($"resp{(HasAdminResponse.Value ? "1" : "0")}");
-            if (FromDate.HasValue) parts.Add($"from{FromDate:yyyyMMdd}");
-            if (ToDate.HasValue) parts.Add($"to{ToDate:yyyyMMdd}");
+            if (FromDate.HasValue) parts.Add($"from{FromDate:O}");
+            if (ToDate.HasValue) parts.Add($"to{ToDate:O}");
 
             return string.Join(":", parts);
         }

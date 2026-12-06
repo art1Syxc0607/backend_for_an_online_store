@@ -1,9 +1,7 @@
 ﻿// Infrastructure/Data/SeedData.cs
 using Application.Interfaces;
 using Domain.Entities;
-using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json.Linq;
 
 namespace Infrastructure.Data;
 
@@ -12,14 +10,15 @@ public static class SeedData
     // Arbitrary application-wide key for the seeding advisory lock.
     private const int SeedAdvisoryLockId = 727_001;
 
-    public static async Task InitializeAsync(AppDbContext context, IPasswordHasher passwordHasher)
+    public static async Task InitializeAsync(AppDbContext context, IPasswordHasher passwordHasher,
+        string? adminPassword, bool demoEnabled)
     {
         var isPostgres = context.Database.ProviderName?
             .Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true;
 
         if (!isPostgres)
         {
-            await SeedAsync(context, passwordHasher);
+            await SeedAsync(context, passwordHasher, adminPassword, demoEnabled);
             return;
         }
 
@@ -33,7 +32,7 @@ public static class SeedData
 
         try
         {
-            await SeedAsync(context, passwordHasher);
+            await SeedAsync(context, passwordHasher, adminPassword, demoEnabled);
             await context.Database.CommitTransactionAsync();
         }
         catch
@@ -43,37 +42,26 @@ public static class SeedData
         }
     }
 
-    private static async Task SeedAsync(AppDbContext context, IPasswordHasher passwordHasher)
+    private static async Task SeedAsync(AppDbContext context, IPasswordHasher passwordHasher,
+        string? adminPassword, bool demoEnabled)
     {
-        // ===== 1. АДМИН =====
         if (!await context.Users.AnyAsync(u => u.Email == "admin@store.com"))
         {
-            var admin = new User(
-                "admin@store.com",
-                passwordHasher.HashPassword("Admin123!"),
-                "Admin"
-            );
+            if (string.IsNullOrWhiteSpace(adminPassword))
+                throw new InvalidOperationException("Set ADMIN_PASSWORD to create the initial administrator.");
+
+            var admin = CreateConfirmedUser("admin@store.com", adminPassword, "Admin", passwordHasher);
             admin.PromoteToAdmin();
-
-            // Генерируем токен и сразу подтверждаем
-            var token = Convert.ToBase64String(Guid.NewGuid().ToByteArray())
-                .Replace('+', '-')
-                .Replace('/', '_')
-                .TrimEnd('=');
-
-            admin.GenerateEmailConfirmationToken(token, DateTime.UtcNow.AddHours(24));
-            admin.ConfirmEmail(token); // ← теперь токен валидный!
-
             context.Users.Add(admin);
-            await context.SaveChangesAsync();
         }
 
-        //if (!await context.Users.AnyAsync(u => u.Email == "admin@store.com"))
-        //{
+        if (demoEnabled && !await context.Users.AnyAsync(u => u.Email == "demo@example.test"))
+        {
+            context.Users.Add(CreateConfirmedUser("demo@example.test", "DemoStore123!", "Demo", passwordHasher));
+        }
 
-        //}
+        await context.SaveChangesAsync();
 
-            // ===== 2. КАТЕГОРИИ =====
         if (!await context.Categories.AnyAsync())
         {
             var categories = new List<Category>
@@ -113,5 +101,14 @@ public static class SeedData
 
         // ===== 4. ДОБАВИТЬ КОРЗИНЫ ДЛЯ ПОЛЬЗОВАТЕЛЕЙ (опционально) =====
         // ...
+    }
+
+    private static User CreateConfirmedUser(string email, string password, string name, IPasswordHasher passwordHasher)
+    {
+        var user = new User(email, passwordHasher.HashPassword(password), name);
+        var token = Guid.NewGuid().ToString("N");
+        user.GenerateEmailConfirmationToken(token, DateTime.UtcNow.AddMinutes(5));
+        user.ConfirmEmail(token);
+        return user;
     }
 }

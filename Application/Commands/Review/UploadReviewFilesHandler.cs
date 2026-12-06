@@ -1,7 +1,6 @@
 ﻿using Application.Commands.Product;
 using Application.DTOs.File;
 using Application.Interfaces;
-using Application.Interfaces.Caching;
 using Application.Validators.Common;
 using Domain.Entities;
 using Domain.Exceptions;
@@ -113,10 +112,6 @@ public class UploadReviewFilesHandler : IRequestHandler<UploadReviewFilesCommand
                 await _unitOfWork.SaveChangesAsync(ct);
                 await _unitOfWork.CommitTransactionAsync(ct);
 
-                // ✅ Указываем префиксы для инвалидации
-                command.AddCachePrefix(CacheKeys.ReviewsForProduct(review.ProductId));
-                command.AddCachePrefix(CacheKeys.Product(review.ProductId));
-                command.AddCachePrefix(CacheKeys.ProductsPrefix);
 
                 return result;
             }
