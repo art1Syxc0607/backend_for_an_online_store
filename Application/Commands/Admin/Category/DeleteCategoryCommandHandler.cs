@@ -24,7 +24,7 @@ public class DeleteCategoryCommandHandler : IRequestHandler<DeleteCategoryComman
     {
         var category = await _categoryRepository.GetByIdAsync(command.CategoryId, ct);
 
-        if (category == null) throw new DomainException("No such category");
+        if (category == null) throw new NotFoundException("No such category");
 
         await _categoryRepository.DeleteAsync(category);
         await _unitOfWork.SaveChangesAsync(ct);

@@ -60,7 +60,7 @@ public class ReceiveOrderCommandHandler : IRequestHandler<ReceiveOrderCommand>
             if (order == null)
             {
                 _logger.LogWarning("Order not found: OrderId {OrderId}", command.OrderId);
-                throw new DomainException($"Order with ID {command.OrderId} not found");
+                throw new NotFoundException($"Order with ID {command.OrderId} not found");
             }
 
             // 2. Проверяем, что заказ принадлежит пользователю
@@ -71,7 +71,7 @@ public class ReceiveOrderCommandHandler : IRequestHandler<ReceiveOrderCommand>
                     command.OrderId,
                     command.UserId
                 );
-                throw new UnauthorizedAccessException("This order doesn't belong to the user");
+                throw new ForbiddenException("This order doesn't belong to the user");
             }
 
             // 3. Проверяем, что заказ уже доставлен
@@ -90,7 +90,7 @@ public class ReceiveOrderCommandHandler : IRequestHandler<ReceiveOrderCommand>
             if (user == null)
             {
                 _logger.LogWarning("User not found: UserId {UserId}", order.UserId);
-                throw new DomainException($"User with ID {order.UserId} not found");
+                throw new NotFoundException($"User with ID {order.UserId} not found");
             }
 
             // 5. Блокируем товары: ReceivedByUser меняет счётчики продуктов
@@ -102,7 +102,7 @@ public class ReceiveOrderCommandHandler : IRequestHandler<ReceiveOrderCommand>
 
             var products = await _productRepository.GetByIdsForUpdateAsync(productIds, ct);
             if (products.Count != productIds.Count)
-                throw new DomainException("Some products from the order were not found");
+                throw new NotFoundException("Some products from the order were not found");
 
             // 6. Обновляем статус заказа на "Получен"
             order.ReceivedByUser();

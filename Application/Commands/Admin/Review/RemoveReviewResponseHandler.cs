@@ -26,7 +26,7 @@ public class RemoveReviewResponseHandler : IRequestHandler<RemoveReviewResponseC
     {
         var review = await _reviewRepository.GetReviewByIdAsync(command.ReviewId, ct);
         if (review == null)
-            throw new DomainException("Review not found");
+            throw new NotFoundException("Review not found");
 
         if (review.AdminResponse == null)
             throw new DomainException("No response to remove");

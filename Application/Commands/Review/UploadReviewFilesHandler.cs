@@ -44,14 +44,14 @@ public class UploadReviewFilesHandler : IRequestHandler<UploadReviewFilesCommand
             if (review == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Review with ID {command.ReviewId} not found");
+                throw new NotFoundException($"Review with ID {command.ReviewId} not found");
             }
 
             // ✅ Проверка владельца: пользователь может загружать файлы только в свой отзыв
             if (review.UserId != command.UserId)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Review with ID {command.ReviewId} doesn't belong to the user");
+                throw new ForbiddenException($"Review with ID {command.ReviewId} doesn't belong to the user");
             }
 
             if (command.Files == null || command.Files.Count == 0)
@@ -118,7 +118,7 @@ public class UploadReviewFilesHandler : IRequestHandler<UploadReviewFilesCommand
             catch
             {
                 // ✅ Компенсация: БД откатит SaveChanges, а файлы удаляем вручную
-                await TryDeleteUploadedFilesAsync(uploadedUrls, ct);
+                await TryDeleteUploadedFilesAsync(uploadedUrls, CancellationToken.None);
                 throw;
             }
         }

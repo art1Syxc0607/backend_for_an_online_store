@@ -12,7 +12,7 @@ public class Order
     public int Id { get; private set; }
     public int UserId { get; private set; }
     public decimal TotalAmount { get; private set; } // TotalAmountOfMoney
-    public string ShippingAddress { get; private set; }
+    public string ShippingAddress { get; private set; } = string.Empty;
     public OrderStatus Status { get; private set; }
     // info
     public DateTime CreatedAt { get; private set; }
@@ -23,12 +23,12 @@ public class Order
     public DateTime? CancelledAt { get; private set; }
 
     // Навигационные свойства
-    public virtual User User { get; private set; }
+    public virtual User User { get; private set; } = null!;
     public virtual IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
 
     private Order() { }
 
-    public void TestsSetOrder(int? id = null, decimal? totalAmount = null, DateTime? createdAt = null
+    internal void TestsSetOrder(int? id = null, decimal? totalAmount = null, DateTime? createdAt = null
         , OrderStatus? status = null)
     {
         if(id != null) Id = id.Value;

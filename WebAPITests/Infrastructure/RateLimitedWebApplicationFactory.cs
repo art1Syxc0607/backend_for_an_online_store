@@ -25,6 +25,7 @@ public class RateLimitedWebApplicationFactory : CustomWebApplicationFactory
                 ["RateLimiting:Enabled"] = "true",
                 ["RateLimiting:Global:PermitLimit"] = "10000",
                 ["RateLimiting:Global:WindowSeconds"] = "60",
+                ["RateLimiting:AgentChat:PermitLimit"] = "1",
                 ["RateLimiting:Login:PermitLimit"] = LoginPermitLimit.ToString(),
                 ["RateLimiting:Login:WindowSeconds"] = "60",
                 ["RateLimiting:Register:PermitLimit"] = "10",

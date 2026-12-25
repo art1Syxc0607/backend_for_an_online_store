@@ -18,7 +18,7 @@ public class JwtService : IJwtService
         _options = options.Value;
     }
 
-    public string GenerateToken(User user)
+    public (string Token, DateTime ExpiresAt) GenerateToken(User user)
     {
 
         var claims = new List<Claim> // for tests
@@ -41,12 +41,10 @@ public class JwtService : IJwtService
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: claims,
-            //expires: DateTime.UtcNow.AddHours(1),
-            //expires: DateTime.UtcNow.AddDays(7),
-            expires: DateTime.UtcNow.AddMonths(1),
+            expires: DateTime.UtcNow.AddMinutes(_options.LifetimeMinutes),
             signingCredentials: credentials
         );
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return (new JwtSecurityTokenHandler().WriteToken(token), token.ValidTo);
     }
 }

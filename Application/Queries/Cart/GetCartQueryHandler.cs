@@ -22,7 +22,7 @@ public class GetCartQueryHandler : IRequestHandler<GetCartQuery, CartResponseDto
     {
         var cart = await _cartRepository.GetByUserIdAsync(query.UserId, ct);
 
-        if (cart == null) throw new DomainException("No such User or cart");
+        if (cart == null) throw new NotFoundException("No such User or cart");
 
         var result = new CartResponseDto
         {

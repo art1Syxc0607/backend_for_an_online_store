@@ -47,7 +47,7 @@ public class RespondToReviewHandler : IRequestHandler<RespondToReviewCommand>
         // 1. Получаем отзыв
         var review = await _reviewRepository.GetReviewByIdAsync(command.ReviewId, ct);
         if (review == null)
-            throw new DomainException("Review not found");
+            throw new NotFoundException("Review not found");
 
         if(!string.IsNullOrWhiteSpace(review.AdminResponse))
             throw new DomainException("Review is answered");
@@ -58,19 +58,19 @@ public class RespondToReviewHandler : IRequestHandler<RespondToReviewCommand>
 
         var user = await _userRepository.GetByIdAsync(review.UserId, ct);
         if (user == null)
-            throw new DomainException("User not found");
+            throw new NotFoundException("User not found");
 
         var product = await _productRepository.GetByIdAsync(review.ProductId, ct);
         if (product == null)
-            throw new DomainException("Product not found");
+            throw new NotFoundException("Product not found");
 
         // 3. Проверяем, что админ существует
         var admin = await _userRepository.GetByIdAsync(command.AdminId, ct);
         if (admin == null)
-            throw new DomainException("Admin not found");
+            throw new NotFoundException("Admin not found");
 
         if (admin.Role != UserRole.Admin)
-            throw new UnauthorizedAccessException("Only admins can respond to reviews");
+            throw new ForbiddenException("Only admins can respond to reviews");
 
         // 4. Добавляем ответ
         review.AddAdminResponse(command.Response);

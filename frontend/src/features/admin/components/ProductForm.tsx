@@ -11,7 +11,6 @@ export interface ProductFormData {
     price: number
     purchasePrice: number
     stockQuantity: number
-    reservedQuantity?: number
     categoryId?: number
     sku?: string
 }
@@ -28,13 +27,13 @@ interface Props {
  * Используется и в списке товаров (модалка), и на странице товара.
  */
 export default function ProductForm({ product, onSubmit, onCancel }: Props) {
+    const reservedQuantity = product?.reservedQuantity ?? 0
     const [form, setForm] = useState({
         name: product?.name ?? '',
         description: product?.description ?? '',
         price: product?.price ?? 0,
         purchasePrice: product?.purchasePrice ?? 0,
         stockQuantity: product?.stockQuantity ?? 0,
-        reservedQuantity: product?.reservedQuantity ?? 0,
         categoryId: product?.categoryId ?? undefined,
         sku: '',
     })
@@ -58,12 +57,12 @@ export default function ProductForm({ product, onSubmit, onCancel }: Props) {
             setError('Закупочная цена не может быть выше цены продажи')
             return
         }
-        if (form.reservedQuantity > form.stockQuantity) {
+        if (reservedQuantity > form.stockQuantity) {
             setError('Резерв не может быть больше остатка на складе')
             return
         }
-        if (form.stockQuantity < 0 || form.reservedQuantity < 0) {
-            setError('Остаток и резерв не могут быть отрицательными')
+        if (form.stockQuantity < 0) {
+            setError('Остаток не может быть отрицательным')
             return
         }
 
@@ -165,14 +164,13 @@ export default function ProductForm({ product, onSubmit, onCancel }: Props) {
                     <input
                         type="number"
                         min={0}
-                        value={form.reservedQuantity}
-                        onChange={(e) => setForm({ ...form, reservedQuantity: Number(e.target.value) })}
-                        disabled={!product}
+                        value={reservedQuantity}
+                        disabled
                         className="w-full px-3 py-2 border rounded-lg disabled:bg-gray-100 disabled:text-gray-400"
                     />
                     <p className="text-xs text-gray-400 mt-1">
                         {product
-                            ? `Доступно к продаже: ${Math.max(0, form.stockQuantity - form.reservedQuantity)}`
+                            ? `Доступно к продаже: ${Math.max(0, form.stockQuantity - reservedQuantity)}`
                             : 'Для нового товара резерв не задаётся — он формируется заказами.'}
                     </p>
                 </div>

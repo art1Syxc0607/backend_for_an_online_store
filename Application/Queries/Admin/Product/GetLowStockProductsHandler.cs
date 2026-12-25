@@ -36,7 +36,7 @@ public class GetLowStockProductsHandler : IRequestHandler<GetLowStockProductsQue
             ReservedQuantity = p.ReservedQuantity,
             AvailableQuantity = p.AvailableQuantity,
 
-            AmountOfRecieved = p.AmountOfReceived,
+            AmountOfReceived = p.AmountOfReceived,
             AmountOfPaid = p.AmountOfPaid,
             AmountOfCanceled = p.AmountOfCanceled,
             CountOfOrdersContainThisProduct = p.OrderItems.Count(),

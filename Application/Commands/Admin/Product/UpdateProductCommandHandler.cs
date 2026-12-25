@@ -10,15 +10,15 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
 {
     private readonly IProductRepository _productRepository;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<AddProductCommandHandler> _logger;
+    private readonly ILogger<UpdateProductCommandHandler> _logger;
     private readonly ICategoryRepository _categoryRepository;
 
     public UpdateProductCommandHandler(IProductRepository productRepository, IUnitOfWork unitOfWork,
-        ICategoryRepository cartRepository, ILogger<AddProductCommandHandler> logger)
+        ICategoryRepository categoryRepository, ILogger<UpdateProductCommandHandler> logger)
     {
         _productRepository = productRepository;
         _unitOfWork = unitOfWork;
-        _categoryRepository = cartRepository;
+        _categoryRepository = categoryRepository;
         _logger = logger;
     }
 
@@ -34,7 +34,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
             if (product == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException("Product not found");
+                throw new NotFoundException("Product not found");
             }
 
             _logger.LogInformation(
@@ -43,6 +43,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
                 product.Name
             );
 
+            var oldCategoryId = product.CategoryId;
             // Проверяем категорию
             if (command.CategoryId.HasValue)
             {
@@ -50,7 +51,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
                 if (category == null)
                 {
                     await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                    throw new DomainException($"Category {command.CategoryId} not found");
+                    throw new NotFoundException($"Category {command.CategoryId} not found");
                 }
                 product.AssignCategory(category);
             }
@@ -62,7 +63,6 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
             var oldStockQuantity = product.StockQuantity;
             var oldDescription = product.Description;
             var oldSku = product.Sku;
-            var oldCategoryId = product.CategoryId;
 
             // Обновляем остальные поля
             product.UpdateDetails(
@@ -71,7 +71,6 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
                 price: command.Price,
                 purchasePrice: command.PurchasePrice,
                 stockQuantity: command.StockQuantity,
-                reservedQuantity: command.ReservedQuantity,
                 description: command.Description,
                 sku: command.Sku
             );

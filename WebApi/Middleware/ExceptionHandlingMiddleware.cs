@@ -45,7 +45,8 @@ public class ExceptionHandlingMiddleware
     {
         // 1. Логируем исключение.
         // Ожидаемые клиентские ошибки (4xx) — Warning, без засорения error-логов.
-        if (exception is DomainException domainException && domainException.StatusCode < 500)
+        var response = CreateErrorResponse(exception, context);
+        if (response.StatusCode < 500)
         {
             _logger.LogWarning(
                 exception,
@@ -64,8 +65,6 @@ public class ExceptionHandlingMiddleware
             );
         }
 
-        // 2. Преобразуем в понятный ответ
-        var response = CreateErrorResponse(exception, context);
 
         // 3. Отправляем клиенту
         context.Response.StatusCode = response.StatusCode;
@@ -180,9 +179,9 @@ public class ExceptionHandlingMiddleware
                 TraceId = traceId
             },
 
-            // Сериализационная ошибка / deadlock (40001, 40P01): операцию
+            // Конфликт транзакций или занятая строка (NOWAIT): операцию
             // безопасно повторить.
-            Npgsql.PostgresException pgRetryEx when pgRetryEx.SqlState is "40001" or "40P01" => new ErrorResponseDto
+            Exception pgRetryEx when HasSqlState(pgRetryEx, "40001", "40P01", "55P03") => new ErrorResponseDto
             {
                 Error = "Конфликт параллельных операций. Повторите запрос.",
                 ErrorCode = "CONCURRENCY_RETRY",
@@ -209,16 +208,6 @@ public class ExceptionHandlingMiddleware
             {
                 Error = "Связанная запись была изменена или удалена. Обновите данные и повторите попытку.",
                 ErrorCode = "REFERENCE_CONFLICT",
-                StatusCode = 409,
-                Timestamp = DateTime.UtcNow,
-                Path = context.Request.Path,
-                TraceId = traceId
-            },
-
-            DbUpdateException retryEx when HasSqlState(retryEx, "40001", "40P01") => new ErrorResponseDto
-            {
-                Error = "Конфликт параллельных операций. Повторите запрос.",
-                ErrorCode = "CONCURRENCY_RETRY",
                 StatusCode = 409,
                 Timestamp = DateTime.UtcNow,
                 Path = context.Request.Path,

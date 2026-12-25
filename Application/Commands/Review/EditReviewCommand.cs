@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Application.Commands.Review;
 
-public class EditReviewCommamd : IRequest, ICacheInvalidatingCommand
+public class EditReviewCommand : IRequest, ICacheInvalidatingCommand
 {
     public int ReviewId { get; set; }
     public int UserId { get; init; }

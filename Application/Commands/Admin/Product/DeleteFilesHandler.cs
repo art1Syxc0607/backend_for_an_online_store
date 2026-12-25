@@ -46,7 +46,7 @@ public class DeleteFilesHandler : IRequestHandler<DeleteFilesCommand, DeleteFile
             if (product == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Product with ID {command.ProductId} not found");
+                throw new NotFoundException($"Product with ID {command.ProductId} not found");
             }
 
             var response = new DeleteFilesResponseDto();

@@ -52,7 +52,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, int
                 "Login failed: User not found. UserId {Id}",
                 command.UserId
             );
-            throw new DomainException("User not found.");
+            throw new NotFoundException("User not found.");
         }
 
         // Проверка подтверждения email
@@ -73,7 +73,7 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, int
             var products = await _productRepository.GetByIdsForUpdateAsync(productIds, ct);
 
             if (products.Count != productIds.Count)
-                throw new DomainException("Some products not found");
+                throw new NotFoundException("Some products not found");
 
             var productDict = products.ToDictionary(p => p.Id);
 

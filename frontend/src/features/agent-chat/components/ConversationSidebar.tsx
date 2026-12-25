@@ -1,4 +1,5 @@
 ﻿import { useState } from 'react'
+import { useBusySessions } from '../hooks/useChat'
 import ConversationItemMenu from './ConversationItemMenu'
 import type { ConversationDto } from '../api/agentApi'   // ✅ import type
 
@@ -19,6 +20,7 @@ export default function ConversationSidebar({
     onNewChat,
     onClose,
 }: Props) {
+    const busy = useBusySessions()
     const [menuSessionId, setMenuSessionId] = useState<string>()
 
     return (
@@ -124,6 +126,7 @@ export default function ConversationSidebar({
                                         )
                                     }}
                                     className="absolute right-1 top-2 p-1 opacity-0 group-hover:opacity-100 hover:bg-gray-200 rounded transition"
+                                    disabled={busy.has(conv.sessionId)}
                                     title="Действия"
                                 >
                                     <svg

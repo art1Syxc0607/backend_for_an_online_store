@@ -3,7 +3,8 @@ using Application.DTOs.Agent;
 using Application.Interfaces;
 using Infrastructure.Services.Agent;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using WebApi.Common.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
@@ -15,19 +16,19 @@ public class AgentController : ControllerBase
 {
     private const string GuestIdCookieName = "guest_id";
     private readonly AgentService _agentService;
-    private readonly ILogger<AgentController> _logger;
-
-    public AgentController(
-        AgentService agentService,
-        ILogger<AgentController> logger)
+    public AgentController(AgentService agentService)
     {
         _agentService = agentService;
-        _logger = logger;
     }
 
     // ═══════════════════════════════════════════
     // Chat (для всех — user и guest)
     // ═══════════════════════════════════════════
+    [HttpGet("status")]
+    [AllowAnonymous]
+    public IActionResult Status() => Ok(new { available = _agentService.IsAvailable });
+
+    [EnableRateLimiting(RateLimitPolicies.AgentChat)]
     [HttpPost("chat")]
     [AllowAnonymous]
     public async Task<ActionResult<ChatResponse>> Chat(
@@ -47,18 +48,6 @@ public class AgentController : ControllerBase
         };
 
         var response = await _agentService.ChatAsync(request, ct);
-
-        // ✅ Устанавливаем куку ТОЛЬКО для гостя
-        // и ТОЛЬКО если её ещё нет
-        if (identity.UserId == null
-            && identity.GuestId != null
-            && !Request.Cookies.ContainsKey(GuestIdCookieName))
-        {
-            SetGuestIdCookie(identity.GuestId);
-
-            _logger.LogInformation(
-                "Guest cookie set: {GuestId}", identity.GuestId);
-        }
 
         return Ok(response);
     }
@@ -164,17 +153,6 @@ public class AgentController : ControllerBase
         return NoContent();
     }
 
-    private int GetCurrentUserId()
-    {
-        var claim = User.FindFirst("userId")?.Value
-            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(claim) || !int.TryParse(claim, out var userId))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return userId;
-    }
-
     private (int? UserId, string? GuestId) GetIdentity()
     {
         // 1. Авторизованный
@@ -196,7 +174,6 @@ public class AgentController : ControllerBase
         {
             guestId = $"guest-{Guid.NewGuid():N}";
             SetGuestIdCookie(guestId);
-            _logger.LogInformation("Guest cookie generated: {GuestId}", guestId);
         }
 
         return (null, guestId);

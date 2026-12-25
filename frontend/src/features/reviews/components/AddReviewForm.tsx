@@ -148,7 +148,7 @@ export default function AddReviewForm({ productId, onSuccess }: Props) {
                 <input
                     type="file"
                     multiple
-                    accept="image/*,video/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime"
                     onChange={handleFilesChange}
                     className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                 />

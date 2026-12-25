@@ -44,12 +44,12 @@ public class DeleteReviewFilesHandler : IRequestHandler<DeleteReviewFilesCommand
             if (review == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Review with ID {command.ReviewId} not found");
+                throw new NotFoundException($"Review with ID {command.ReviewId} not found");
             }
             if (review.UserId != command.UserId)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Review with ID {command.ReviewId} doesn't belong to the user");
+                throw new ForbiddenException($"Review with ID {command.ReviewId} doesn't belong to the user");
             }
 
             var response = new DeleteFilesResponseDto();

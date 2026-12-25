@@ -1,13 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-
-interface CartContextValue {
-    isOpen: boolean
-    openCart: () => void
-    closeCart: () => void
-    toggleCart: () => void
-}
-
-const CartContext = createContext<CartContextValue | undefined>(undefined)
+import { useState, type ReactNode } from 'react'
+import { CartContext } from './useCartDrawer'
 
 export function CartProvider({ children }: { children: ReactNode }) {
     const [isOpen, setIsOpen] = useState(false)
@@ -24,12 +16,4 @@ export function CartProvider({ children }: { children: ReactNode }) {
             {children}
         </CartContext.Provider>
     )
-}
-
-export function useCartDrawer() {
-    const context = useContext(CartContext)
-    if (!context) {
-        throw new Error('useCartDrawer must be used within CartProvider')
-    }
-    return context
 }

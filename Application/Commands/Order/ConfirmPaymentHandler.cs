@@ -57,11 +57,11 @@ public class ConfirmPaymentHandler : IRequestHandler<ConfirmPaymentCommand, Paym
                 command.PaymentIntentId
             );
 
-            throw new DomainException("Payment not found");
+            throw new NotFoundException("Payment not found");
         }
 
         if (payment.UserId != command.UserId)
-            throw new UnauthorizedAccessException("This payment doesn't belong to you");
+            throw new ForbiddenException("This payment doesn't belong to you");
 
         // 2. Идемпотентность: повторный confirm уже оплаченного платежа.
         if (payment.Status == PaymentStatus.Paid)
@@ -79,10 +79,10 @@ public class ConfirmPaymentHandler : IRequestHandler<ConfirmPaymentCommand, Paym
         // 3. Предварительная проверка заказа до обращения к платёжному шлюзу.
         var orderBeforeConfirmation = await _orderRepository.GetOrder(payment.OrderId, ct);
         if (orderBeforeConfirmation == null)
-            throw new DomainException("Order not found");
+            throw new NotFoundException("Order not found");
 
         if (orderBeforeConfirmation.UserId != command.UserId)
-            throw new UnauthorizedAccessException("This order doesn't belong to you");
+            throw new ForbiddenException("This order doesn't belong to you");
 
         if (orderBeforeConfirmation.Status != OrderStatus.Pending)
             throw new DomainException(
@@ -121,16 +121,16 @@ public class ConfirmPaymentHandler : IRequestHandler<ConfirmPaymentCommand, Paym
         {
             var order = await _orderRepository.GetOrderForUpdateAsync(payment.OrderId, ct);
             if (order == null)
-                throw new DomainException("Order not found");
+                throw new NotFoundException("Order not found");
 
             if (order.UserId != command.UserId)
-                throw new UnauthorizedAccessException("This order doesn't belong to you");
+                throw new ForbiddenException("This order doesn't belong to you");
 
             var lockedPayment = await _paymentRepository
                 .GetByTransactionIdForUpdateAsync(command.PaymentIntentId, ct);
 
             if (lockedPayment == null)
-                throw new DomainException("Payment not found");
+                throw new NotFoundException("Payment not found");
 
             if (lockedPayment.Status == PaymentStatus.Paid)
             {

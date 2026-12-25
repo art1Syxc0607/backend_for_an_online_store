@@ -13,7 +13,7 @@ public class AddReviewCommand : IRequest<int>, ICacheInvalidatingCommand
 {
     public int UserId { get; init; }
     public int ProductId { get; init; }
-    public string Text { get; init; }
+    public string Text { get; init; } = string.Empty;
     public int Rating { get; init; } // 1-5 stars
 
     public List<FileUploadDto>? Files { get; init; }

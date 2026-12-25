@@ -15,6 +15,8 @@ public class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
     {
         builder.HasKey(c => c.Id);
 
+        builder.HasIndex(c => new { c.CartId, c.ProductId }).IsUnique();
+
         builder.Property(c => c.Quantity)
             .IsRequired();
 
@@ -26,7 +28,7 @@ public class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
         builder.HasOne(ci => ci.Product)
             .WithMany(P => P.CartItems)
             .HasForeignKey(ci => ci.ProductId)
-            .OnDelete(DeleteBehavior.SetNull); // ← SetNull (не Cascade)
+            .OnDelete(DeleteBehavior.Cascade);
 
 
     }

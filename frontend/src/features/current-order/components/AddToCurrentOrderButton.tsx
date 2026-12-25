@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { useCurrentOrder } from '../context/CurrentOrderContext'
+import { useCurrentOrder } from '../context/useCurrentOrder'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useNavigate } from 'react-router'
 import QuantityDialog from '@/shared/ui/QuantityDialog'

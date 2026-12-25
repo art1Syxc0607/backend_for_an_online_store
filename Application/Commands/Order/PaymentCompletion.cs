@@ -14,7 +14,7 @@ internal static class PaymentCompletion
         var productIds = order.Items.Select(item => item.ProductId).Distinct().OrderBy(id => id).ToList();
         var products = await productRepository.GetByIdsForUpdateAsync(productIds, ct);
         if (products.Count != productIds.Count)
-            throw new DomainException("Some products from the order were not found");
+            throw new NotFoundException("Some products from the order were not found");
 
         order.MarkAsPaid();
         payment.MarkAsPaid(transactionId);

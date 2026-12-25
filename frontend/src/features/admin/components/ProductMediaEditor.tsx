@@ -201,7 +201,7 @@ export default function ProductMediaEditor({
                     <input
                         type="file"
                         multiple
-                        accept="image/*,video/*"
+                        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime"
                         disabled={total >= maxFiles}
                         onChange={(e) => {
                             addFiles(e.target.files)

@@ -16,13 +16,6 @@ using Serilog.Events;
 using System.Text;
 using WebAPI.Middleware;
 using WebApi.Common.RateLimiting;
-//using SQLitePCL;
-
-
-
-//namespace WebApi;
-
-//Batteries.Init(); // ДОБАВИТЬ!
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,7 +51,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme) // "B
                 Encoding.UTF8.GetBytes(jwtOptions.Key)
             ),
             ValidateIssuerSigningKey = true,
-            //ClockSkew = TimeSpan.Zero // опционально
+            ClockSkew = TimeSpan.Zero
         };
     });
 
@@ -101,7 +94,6 @@ builder.Services.AddSwaggerGen(c =>   // https://localhost:7197/swagger/index.ht
         }
     });
 });
-builder.Services.AddHttpContextAccessor(); // Как получить HttpContext в сервисе/команде?
 builder.Services.Extension(builder.Configuration); // DbContext + Repositories
 builder.Services.AddApplication();      // MediatR + FluentValidation
 
@@ -147,7 +139,10 @@ forwardedHeadersOptions.KnownProxies.Clear();
 
 app.UseForwardedHeaders(forwardedHeadersOptions);
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.XContentTypeOptions = "nosniff"
+});
 
 // Serilog request logging должен оборачивать ExceptionHandlingMiddleware:
 // иначе доменные ответы 400/403 логируются как 500.

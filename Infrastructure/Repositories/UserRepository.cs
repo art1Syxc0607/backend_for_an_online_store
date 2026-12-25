@@ -16,14 +16,14 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
 
         return user;
     }
 
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u =>u.Email == email);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
         return user;
     }
 
@@ -39,20 +39,20 @@ public class UserRepository : IUserRepository
 
     public async Task<User?> GetByUserNameAsync(string userName, CancellationToken ct = default)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == userName);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == userName, ct);
         return user;
     }
 
     public async Task<User?> GetByIdAsyncWithCart(int id, CancellationToken ct = default)
     {
         var user = await _context.Users.Include(u => u.Cart)
-            .ThenInclude(c => c.Items)
-            .FirstOrDefaultAsync(u => u.Id == id);
+            .ThenInclude(c => c!.Items)
+            .FirstOrDefaultAsync(u => u.Id == id, ct);
         return user;
     }
     public async Task AddAsync(User user, CancellationToken ct = default)
     {
-        await _context.Users.AddAsync(user);
+        await _context.Users.AddAsync(user, ct);
     }
 
     public Task UpdateAsync(User user, CancellationToken ct = default)
@@ -69,7 +69,7 @@ public class UserRepository : IUserRepository
 
     public async Task<List<User>> GetAllAsync(CancellationToken ct = default)
     {
-        var users = await _context.Users.ToListAsync();
+        var users = await _context.Users.ToListAsync(ct);
 
         return users;
     }
@@ -153,6 +153,15 @@ public class UserRepository : IUserRepository
             .Take(pageSize)
             .ToListAsync(ct);
     }
+
+    // Both promotion and demotion share a transaction-scoped lock. The
+    // actor and target are read only after the previous writer commits.
+    public Task LockRoleChangesAsync(CancellationToken ct) =>
+        _context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(75101, 1)", ct);
+
+    public Task LockPasswordResetAsync(int userId, CancellationToken ct) =>
+        _context.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR UPDATE""", ct);
 
     public async Task<int> CountAdminsAsync(CancellationToken ct)
     {

@@ -268,6 +268,6 @@ public class InitiatePaymentHandlerTests
             CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<Domain.Exceptions.ForbiddenException>();
     }
 }

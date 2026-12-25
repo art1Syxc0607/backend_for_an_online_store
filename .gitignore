@@ -365,5 +365,14 @@ FodyWeavers.xsd
 # ===== Local Docker secrets =====
 .env
 .env.local
-# Нагрузочные тесты: отчёты и логи прогонов
-loadtest/results/
+
+# Local uploads, legacy dumps and root-level development leftovers
+/WebApi/wwwroot/*
+!/WebApi/wwwroot/.gitkeep
+/WebApi/web_store.db
+/WebApi/web_store.sql
+/WebApi/data.sql
+/OrderTests.txt
+/package.json
+/package-lock.json
+/loadtest/results/

@@ -179,19 +179,19 @@ public class ReviewRepository : IReviewRepository
             .Include(r => r.User)
             .Include(r => r.Product)
             .WhereIf(command.IsResponded.HasValue, r => !string.IsNullOrEmpty(r.AdminResponse)
-            == command.IsResponded.Value)
+            == command.IsResponded.GetValueOrDefault())
             .WhereIf(command.ProductId.HasValue, r => r.ProductId == command.ProductId)
             .WhereIf(command.UserId.HasValue, r => r.UserId == command.UserId)
             .WhereIf(command.Status.HasValue, r => r.Status == command.Status)
             .WhereIf(command.MinRating.HasValue, r => r.Rating >= command.MinRating)
             .WhereIf(command.MaxRating.HasValue, r => r.Rating <= command.MaxRating)
-            .WhereIf(command.SearchTerm != null, r => r.Text.Contains(command.SearchTerm)
-            || r.User.UserName.Contains(command.SearchTerm));
+            .WhereIf(command.SearchTerm != null, r => r.Text.Contains(command.SearchTerm!)
+            || r.User.UserName.Contains(command.SearchTerm!));
         
 
         var desc = command.Descending ?? true;
         var sortedQuery = query.ApplySorting(command.SortReviewBy, desc);
-        var totalCount = await sortedQuery.CountAsync();
+        var totalCount = await sortedQuery.CountAsync(ct);
 
         var pagination = sortedQuery.Pagination(command.PageNumber, command.PageSize);
 

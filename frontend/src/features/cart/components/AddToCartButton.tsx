@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react'
 import { useCart } from '../hooks/useCart'
-import { useCartDrawer } from '../context/CartContext'
+import { useCartDrawer } from '../context/useCartDrawer'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import QuantityDialog from '@/shared/ui/QuantityDialog'
 import { useNavigate } from 'react-router'
@@ -21,7 +21,7 @@ export default function AddToCartButton({
     size = 'lg',
 }: Props) {
     const { isAuthenticated } = useAuth()
-    const { addToCart, isAdding } = useCart()
+    const { addToCart, isUpdating: isAdding, writeError, resetError } = useCart()
     const { openCart } = useCartDrawer()
     const navigate = useNavigate()
     const [showDialog, setShowDialog] = useState(false)
@@ -37,18 +37,15 @@ export default function AddToCartButton({
 
         if (maxQuantity <= 0) return
 
+        resetError()
         setShowDialog(true)
     }
 
-    // ✅ Обновлённый handleConfirm
-    const handleConfirm = async (quantity: number) => {
-        try {
-            await addToCart({ productId, quantity })
+    const handleConfirm = (quantity: number) => {
+        addToCart(productId, quantity, () => {
             setShowDialog(false)
             openCart()
-        } catch (error) {
-            console.error('Failed to add to cart:', error)
-        }
+        })
     }
 
     const sizeClasses = size === 'sm'
@@ -69,6 +66,8 @@ export default function AddToCartButton({
                 isOpen={showDialog}
                 productName={productName}
                 maxQuantity={maxQuantity}
+                pending={isAdding}
+                error={writeError}
                 onConfirm={handleConfirm}
                 onCancel={() => setShowDialog(false)}
             />

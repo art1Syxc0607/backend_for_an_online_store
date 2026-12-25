@@ -50,7 +50,7 @@ public class AddReviewCommandHandler : IRequestHandler<AddReviewCommand, int>
             if (user == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException("No such user");
+                throw new NotFoundException("No such user");
             }
             // Проверка подтверждения email
             user.EnsureEmailConfirmed();
@@ -59,7 +59,7 @@ public class AddReviewCommandHandler : IRequestHandler<AddReviewCommand, int>
             if (product == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException("No such product");
+                throw new NotFoundException("No such product");
             }
 
             if (!await _orderRepository.HasUserPurchasedProductAsync(command.UserId, command.ProductId, ct))
@@ -144,7 +144,7 @@ public class AddReviewCommandHandler : IRequestHandler<AddReviewCommand, int>
             catch
             {
                 // ✅ Компенсация: БД откатит SaveChanges, а файлы удаляем вручную
-                await TryDeleteUploadedFilesAsync(uploadedUrls, ct);
+                await TryDeleteUploadedFilesAsync(uploadedUrls, CancellationToken.None);
                 throw;
             }
         }

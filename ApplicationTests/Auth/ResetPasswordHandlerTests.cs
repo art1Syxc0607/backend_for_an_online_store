@@ -101,7 +101,7 @@ public class ResetPasswordHandlerTests
             .Setup(x => x.GetLatestByUserIdAsync(user.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(activeCode);
         resetRepository
-            .Setup(x => x.GetLatestActiveForUpdateAsync(user.Id, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetLatestForUpdateAsync(user.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(lockedCode);
 
         var resetService = new Mock<IPasswordResetService>();
@@ -150,7 +150,7 @@ public class ResetPasswordHandlerTests
             .ReturnsAsync(activeCode);
         // The parallel request already redeemed the code: re-read finds nothing.
         resetRepository
-            .Setup(x => x.GetLatestActiveForUpdateAsync(user.Id, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetLatestForUpdateAsync(user.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((PasswordResetCode?)null);
 
         var resetService = new Mock<IPasswordResetService>();

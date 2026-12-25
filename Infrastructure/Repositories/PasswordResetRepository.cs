@@ -19,39 +19,28 @@ public class PasswordResetRepository : IPasswordResetRepository
         int userId,
         CancellationToken ct = default)
     {
-        // ✅ Получаем последний активный код
-        return await _context.PasswordResetCodes
+        // Never fall back to an older code when the latest one is used.
+        return await _context.PasswordResetCodes.AsNoTracking()
             .Where(x => x.UserId == userId)
-            .Where(x => x.UsedAt == null)              // Не использован
-            .Where(x => x.ExpiresAt > DateTime.UtcNow) // Не просрочен
             .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<PasswordResetCode?> GetLatestActiveForUpdateAsync(
-        int userId,
-        CancellationToken ct = default)
-    {
-        // The row stays locked until the transaction ends, so a concurrent
-        // reset request waits here and then sees UsedAt != null.
-        var now = DateTime.UtcNow;
-        var code = await _context.PasswordResetCodes
-            .FromSqlInterpolated(
-                $@"SELECT *, xmin FROM ""PasswordResetCodes""
-                   WHERE ""UserId"" = {userId}
-                     AND ""UsedAt"" IS NULL
-                     AND ""ExpiresAt"" > {now}
-                   ORDER BY ""CreatedAt"" DESC
-                   LIMIT 1
-                   FOR UPDATE")
+    public Task InvalidateUnusedAsync(int userId, CancellationToken ct) =>
+        _context.PasswordResetCodes
+            .Where(x => x.UserId == userId && x.UsedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, DateTime.UtcNow), ct);
+
+    public Task<PasswordResetCode?> GetLatestForUpdateAsync(int userId, CancellationToken ct = default) =>
+        _context.PasswordResetCodes
+            .FromSqlInterpolated($"""
+                SELECT *, xmin FROM "PasswordResetCodes"
+                WHERE "UserId" = {userId}
+                ORDER BY "CreatedAt" DESC, "Id" DESC
+                LIMIT 1 FOR UPDATE
+                """)
             .FirstOrDefaultAsync(ct);
-
-        // A tracking query does not refresh an entity that is already tracked.
-        if (code != null)
-            await _context.Entry(code).ReloadAsync(ct);
-
-        return code;
-    }
 
     public Task<int> IncrementAttemptsAsync(int codeId, CancellationToken ct = default)
     {
@@ -122,7 +111,7 @@ public class PasswordResetRepository : IPasswordResetRepository
     {
         // ✅ Удаляем коды старше указанной даты
         return await _context.PasswordResetCodes
-            .Where(x => x.ExpiresAt < olderThan || x.UsedAt != null)
+            .Where(x => x.ExpiresAt < olderThan)
             .ExecuteDeleteAsync(ct);
     }
 

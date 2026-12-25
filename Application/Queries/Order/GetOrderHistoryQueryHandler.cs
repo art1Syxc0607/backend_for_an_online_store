@@ -29,7 +29,7 @@ public class GetOrderHistoryQueryHandler : IRequestHandler
         // 1. Проверка пользователя
         var user = await _userRepository.GetByIdAsync(query.UserId, ct);
         if (user == null)
-            throw new DomainException("User not found.");
+            throw new NotFoundException("User not found.");
 
         // 2. Нормализация пагинации
         var pageNumber = Math.Max(1, query.PageNumber ?? 1);

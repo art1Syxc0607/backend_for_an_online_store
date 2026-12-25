@@ -24,6 +24,10 @@ public interface IUserRepository
     Task<bool> ExistsByIdAsync(int id, CancellationToken ct = default);
 
 
+    // These locks must be held inside an explicit transaction.
+    Task LockRoleChangesAsync(CancellationToken ct);
+    Task LockPasswordResetAsync(int userId, CancellationToken ct);
+
     // Admin
     Task<List<User>> GetAllUsersFilteredAsync(
         string? search,

@@ -99,7 +99,7 @@ public class ProductRepository : IProductRepository
             AverageRating = product.Reviews.Where(review => review.Status == ReviewStatus.Approved)
                 .Average(review => (double?)review.Rating) ?? 0,
             CountOfReviews = product.Reviews.Count(review => review.Status == ReviewStatus.Approved),
-            AmountOfRecieved = product.AmountOfReceived,
+            AmountOfReceived = product.AmountOfReceived,
             AmountOfPaid = product.AmountOfPaid,
             AmountOfCanceled = product.AmountOfCanceled,
             CountOfOrdersContainThisProduct = product.OrderItems.Count,
@@ -124,7 +124,7 @@ public class ProductRepository : IProductRepository
             AvailableQuantity = product.StockQuantity - product.ReservedQuantity,
             AverageRating = product.Reviews.Average(review => (double?)review.Rating) ?? 0,
             CountOfReviews = product.Reviews.Count,
-            AmountOfRecieved = product.AmountOfReceived,
+            AmountOfReceived = product.AmountOfReceived,
             AmountOfPaid = product.AmountOfPaid,
             AmountOfCanceled = product.AmountOfCanceled,
             CountOfOrdersContainThisProduct = product.OrderItems.Count,

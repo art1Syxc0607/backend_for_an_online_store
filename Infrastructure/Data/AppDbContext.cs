@@ -39,6 +39,11 @@ public class AppDbContext : DbContext
         // Kept provider-specific so InMemory-based unit tests keep working.
         if (Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
         {
+            builder.Entity<Cart>()
+                .Property<uint>("xmin")
+                .HasColumnType("xid")
+                .IsRowVersion();
+
             builder.Entity<Product>()
                 .Property<uint>("xmin")
                 .HasColumnType("xid")

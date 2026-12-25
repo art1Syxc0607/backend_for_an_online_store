@@ -14,7 +14,7 @@ public class Product
     private const int MaxFiles = 8;
 
     public int Id { get; private set; }
-    public string Name { get; private set; }
+    public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; }
     public decimal Price { get; private set; }
     public decimal PurchasePrice { get; private set; } // Цена закупки
@@ -64,7 +64,7 @@ public class Product
     }
 
     // Бизнес-методы
-    public void TestsSetProduct(int? id = null, int? amountOfPaid = null, 
+    internal void TestsSetProduct(int? id = null, int? amountOfPaid = null,
         int? amountOfReceived = null)
     {
         if(id != null) Id = id.Value;
@@ -73,8 +73,7 @@ public class Product
 
     }
     public void UpdateDetails(string? name = null, int? categoryId = null, decimal? price = null, string? description = null,
-        int? stockQuantity = null, string? sku = null, decimal? purchasePrice = null,
-        int? reservedQuantity = null)
+        int? stockQuantity = null, string? sku = null, decimal? purchasePrice = null)
     {
         if (name != null) SetName(name);
 
@@ -100,25 +99,7 @@ public class Product
         }
         if(purchasePrice.HasValue) SetPurchasePrice(purchasePrice.Value);
 
-        // ✅ Остаток и резерв обновляем согласованно и проверяем ИТОГОВУЮ пару,
-        // иначе нельзя одновременно уменьшить и остаток, и резерв (SetStock смотрел бы
-        // на старое значение резерва и запрещал корректную правку).
-        if (stockQuantity != null || reservedQuantity != null)
-        {
-            var newStock = stockQuantity ?? StockQuantity;
-            var newReserved = reservedQuantity ?? ReservedQuantity;
-
-            if (newStock < 0)
-                throw new DomainException("Stock cannot be negative");
-            if (newReserved < 0)
-                throw new DomainException("ReservedQuantity cannot be negative");
-            if (newStock < newReserved)
-                throw new DomainException(
-                    $"Stock quantity ({newStock}) cannot be less than reserved quantity ({newReserved})");
-
-            StockQuantity = newStock;
-            ReservedQuantity = newReserved;
-        }
+        if (stockQuantity.HasValue) SetStock(stockQuantity.Value);
 
         UpdatedAt = DateTime.UtcNow;
     }
@@ -226,14 +207,6 @@ public class Product
         if (newStock < ReservedQuantity)
             throw new DomainException($"Cannot set stock below reserved quantity ({ReservedQuantity})");
         StockQuantity = newStock;
-    }
-
-    public void SetReservedQuantity(int newReservedQuantity)
-    {
-        if (ReservedQuantity < 0)
-            throw new DomainException("ReservedQuantity cannot be negative");
-
-        ReservedQuantity = newReservedQuantity;
     }
 
     private void SetPurchasePrice(decimal purchasePrice)

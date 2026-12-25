@@ -1,4 +1,5 @@
-﻿import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import { isAxiosError } from 'axios'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     getCart,
     addToCart,
@@ -9,6 +10,16 @@ import {
 import { useAuth } from '@/features/auth/hooks/useAuth'
 
 const CART_QUERY_KEY = ['cart']
+export const CART_WRITE_KEY = ['cart', 'write']
+
+export function cartError(error: unknown) {
+    if (isAxiosError(error)) {
+        if (error.response?.status === 409)
+            return 'Корзина изменилась в другом запросе. Проверьте её содержимое перед повтором.'
+        if (typeof error.response?.data?.error === 'string') return error.response.data.error
+    }
+    return 'Не удалось изменить корзину. Попробуйте ещё раз.'
+}
 
 export function useCart() {
     const queryClient = useQueryClient()
@@ -20,59 +31,36 @@ export function useCart() {
         enabled: isAuthenticated,
     })
 
-    // ✅ Добавить — productId + quantity
-    const addMutation = useMutation({
-        mutationFn: ({ productId, quantity }: { productId: number; quantity: number }) =>
-            addToCart(productId, quantity),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
+    const isUpdating = useIsMutating({ mutationKey: CART_WRITE_KEY }) > 0
+    const refresh = () => queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
+    const mutation = useMutation({
+        mutationKey: CART_WRITE_KEY,
+        mutationFn: (operation: () => Promise<void>) => operation(),
+        retry: false,
+        onSuccess: refresh,
+        onError: (error) => {
+            if (isAxiosError(error) && error.response?.status === 409) return refresh()
         },
     })
 
-    // ✅ Обновить — productId + quantity
-    const updateMutation = useMutation({
-        mutationFn: ({ productId, quantity }: { productId: number; quantity: number }) =>
-            updateQuantityApi(productId, quantity),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
-        },
-    })
-
-    // CartDrawer calls this with positional arguments, while mutateAsync
-    // expects a single variables object. Keep the public hook API simple.
-    const updateQuantity = (productId: number, quantity: number) =>
-        updateMutation.mutateAsync({ productId, quantity })
-
-    // ✅ Удалить — productId
-    const removeMutation = useMutation({
-        mutationFn: (productId: number) => removeFromCart(productId),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
-        },
-    })
-
-    const clearMutation = useMutation({
-        mutationFn: clearCart,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY })
-        },
-    })
+    // Check synchronously as well, before React has rendered disabled controls.
+    const write = (operation: () => Promise<void>, onSuccess?: () => void) => {
+        if (!queryClient.isMutating({ mutationKey: CART_WRITE_KEY }))
+            mutation.mutate(operation, { onSuccess })
+    }
 
     return {
         cart: cartQuery.data,
         isLoading: cartQuery.isLoading,
         error: cartQuery.error,
-
-        addToCart: addMutation.mutateAsync,
-        isAdding: addMutation.isPending,
-
-        updateQuantity,
-        isUpdating: updateMutation.isPending,
-
-        removeFromCart: removeMutation.mutateAsync,
-        isRemoving: removeMutation.isPending,
-
-        clearCart: clearMutation.mutateAsync,
-        isClearing: clearMutation.isPending,
+        writeError: mutation.error ? cartError(mutation.error) : null,
+        resetError: mutation.reset,
+        isUpdating,
+        addToCart: (productId: number, quantity: number, onSuccess: () => void) =>
+            write(() => addToCart(productId, quantity), onSuccess),
+        updateQuantity: (productId: number, quantity: number) =>
+            write(() => updateQuantityApi(productId, quantity)),
+        removeFromCart: (productId: number) => write(() => removeFromCart(productId)),
+        clearCart: () => write(clearCart),
     }
 }

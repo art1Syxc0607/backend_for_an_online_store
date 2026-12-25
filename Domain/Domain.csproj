@@ -6,4 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DomainTests" />
+    <InternalsVisibleTo Include="ApplicationTests" />
+    <InternalsVisibleTo Include="InfrastructureTests" />
+  </ItemGroup>
+
 </Project>

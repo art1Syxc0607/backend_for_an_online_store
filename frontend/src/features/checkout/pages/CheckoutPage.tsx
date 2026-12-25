@@ -1,36 +1,31 @@
 ﻿import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
-import { useCart } from '@/features/cart/hooks/useCart'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCart, CART_WRITE_KEY, cartError } from '@/features/cart/hooks/useCart'
 import { checkout } from '../api/checkoutApi'
 
 export default function CheckoutPage() {
     const navigate = useNavigate()
     const queryClient = useQueryClient()
-    const { cart } = useCart()
+    const { cart, isUpdating } = useCart()
     const [address, setAddress] = useState('')
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [error, setError] = useState<string | null>(null)
-
-    const handleSubmit = async (e: React.FormEvent) => {
+    const { mutate, error: submitError, isPending: isSubmitting } = useMutation({
+        mutationKey: CART_WRITE_KEY,
+        mutationFn: checkout,
+        retry: false,
+        onSuccess: (orderId) => navigate(`/orders/${orderId}`),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
+    })
+    const error = submitError ? cartError(submitError) : null
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
-        setError(null)
-        setIsSubmitting(true)
-
-        try {
-            const orderId = await checkout(address)
-            queryClient.invalidateQueries({ queryKey: ['cart'] })
-            navigate(`/orders/${orderId}`)
-        } catch (err: any) {
-            setError(err?.response?.data?.error ?? 'Ошибка оформления заказа')
-        } finally {
-            setIsSubmitting(false)
-        }
+        if (!queryClient.isMutating({ mutationKey: CART_WRITE_KEY })) mutate(address)
     }
 
     if (!cart || cart.items.length === 0) {
         return (
             <div className="text-center py-20">
+                {error && <p role="alert" className="text-red-700">{error}</p>}
                 <p className="text-gray-500">Корзина пуста</p>
             </div>
         )
@@ -81,7 +76,7 @@ export default function CheckoutPage() {
 
                 <button
                     type="submit"
-                    disabled={isSubmitting || !address.trim()}
+                    disabled={isUpdating || !address.trim()}
                     className="w-full mt-4 px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50"
                 >
                     {isSubmitting ? 'Оформление...' : 'Подтвердить заказ'}

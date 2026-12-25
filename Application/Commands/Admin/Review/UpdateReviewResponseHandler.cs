@@ -32,7 +32,7 @@ public class UpdateReviewResponseHandler : IRequestHandler<UpdateReviewResponseC
     {
         var review = await _reviewRepository.GetReviewByIdAsync(command.ReviewId, ct);
         if (review == null)
-            throw new DomainException("Review not found");
+            throw new NotFoundException("Review not found");
 
         review.UpdateAdminResponse(command.NewResponse);
 

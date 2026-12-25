@@ -9,16 +9,18 @@ namespace Application.Interfaces;
 // Domain/Interfaces/IPasswordResetRepository.cs
 public interface IPasswordResetRepository
 {
+    Task InvalidateUnusedAsync(int userId, CancellationToken ct);
+
     /// <summary>
-    /// Получить последний активный код для пользователя
+    /// Получить последний код, включая уже использованный, для пользователя
     /// </summary>
     Task<PasswordResetCode?> GetLatestByUserIdAsync(int userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Заблокировать последний активный код пользователя на время текущей
+    /// Заблокировать последний код пользователя на время текущей
     /// транзакции. Гарантирует, что один код нельзя погасить дважды.
     /// </summary>
-    Task<PasswordResetCode?> GetLatestActiveForUpdateAsync(int userId, CancellationToken ct = default);
+    Task<PasswordResetCode?> GetLatestForUpdateAsync(int userId, CancellationToken ct = default);
 
     /// <summary>
     /// Атомарно увеличить счётчик неудачных попыток (без потери обновлений).

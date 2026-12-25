@@ -2,7 +2,6 @@
 using Application.DTOs.Location;
 using Application.Interfaces;
 using Domain.Entities;
-using Infrastructure.Services;
 
 public interface IEmailTemplateService
 {

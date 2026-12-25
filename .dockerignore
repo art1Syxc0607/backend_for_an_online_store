@@ -48,3 +48,7 @@ OrderTests.txt
 # ===== Local secrets =====
 .env
 .env.local
+
+# Local diagnostics and load test results
+*.log
+loadtest/results/

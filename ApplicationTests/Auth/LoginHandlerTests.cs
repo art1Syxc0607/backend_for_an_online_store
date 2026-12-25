@@ -4,7 +4,6 @@ using Application.Interfaces;
 using Domain.Entities;
 using Domain.Exceptions;
 using FluentAssertions;
-using Infrastructure.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -34,7 +33,7 @@ public class LoginHandlerTests
 
         var jwtServiceMock = new Mock<IJwtService>();
         jwtServiceMock.Setup(x => x.GenerateToken(user))
-            .Returns("jwtToken123");
+            .Returns(("jwtToken123", DateTime.UtcNow.AddHours(1)));
 
         var handler = new LoginCommandHandler(
             userRepoMock.Object,

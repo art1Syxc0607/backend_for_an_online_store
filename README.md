@@ -1,5 +1,7 @@
 # Backend for an Online Store
 
+[![CI](https://github.com/art1Syxc0607/backend_for_an_online_store/actions/workflows/ci.yml/badge.svg)](https://github.com/art1Syxc0607/backend_for_an_online_store/actions/workflows/ci.yml)
+
 Учебный интернет-магазин: backend на **ASP.NET Core 8** (Clean Architecture, CQRS/MediatR) и
 frontend на **React 19 + TypeScript + Vite**.
 
@@ -19,6 +21,14 @@ AI-ассистент по каталогу.
 3. Войдите как **demo@example.test** с паролем **DemoStore123!**. У покупателя уже подтверждена почта. Добавьте товар в корзину, оформите заказ и нажмите **Демо-оплата**. Заказ получит статус «Оплачен», который виден и в истории. Деньги не списываются.
 
 Для просмотра админки войдите как `admin@store.com` со своим `ADMIN_PASSWORD`. Пароль применяется только при создании администратора. Если база сохранилась с предыдущей версии, смените старый пароль через восстановление доступа. Флаг демо управляет созданием покупателя: отключение флага не удаляет существующий аккаунт и его заказы. Для публичного стенда используйте отдельную базу с выключенным деморежимом.
+
+### Как выглядит покупка
+
+| Каталог | Оформление | Оплаченный заказ |
+|---|---|---|
+| [![Каталог](docs/screenshots/catalog.png)](docs/screenshots/catalog.png) | [![Оформление](docs/screenshots/checkout.png)](docs/screenshots/checkout.png) | [![Статус заказа](docs/screenshots/order.png)](docs/screenshots/order.png) |
+
+[Панель администратора после демопокупки](docs/screenshots/admin.png) показывает выручку, прибыль и популярные товары за выбранный период.
 
 ## Содержание
 
@@ -79,6 +89,21 @@ xUnit, FluentAssertions, Moq, EF InMemory, Testcontainers.PostgreSql + Respawn
 
 ## Архитектура
 
+Магазин работает как монолит с одним процессом API. Для запуска через Compose нужны четыре сервиса.
+Образы `api` и `web` собираются из [WebApi/Dockerfile](WebApi/Dockerfile) и [frontend/Dockerfile](frontend/Dockerfile).
+PostgreSQL и Caddy используют готовые образы.
+
+```mermaid
+flowchart LR
+    Browser[Браузер] -->|HTTPS| Caddy[caddy]
+    Caddy --> Web[web · nginx и React]
+    Web -->|API и медиа| API[api · ASP.NET Core]
+    API --> DB[(db · PostgreSQL)]
+    API --> Uploads[(Том uploads)]
+    API -.-> Groq[Groq]
+    API -.-> Mail[SMTP]
+```
+
 Направление зависимостей строгое:
 
 ```
@@ -103,9 +128,8 @@ Controller → IMediator.Send(command/query) → ValidationBehavior → CachingB
 
 Контроллеры не работают с `DbContext`/репозиториями напрямую.
 
-Слои `Application` не должны ссылаться на `Infrastructure`. Единственное историческое
-исключение — интерфейс `IDeviceInfoService`, объявленный в пространстве имён
-`Infrastructure.Services` (см. [Известные ограничения](#известные-ограничения)).
+В `Application` объявлены интерфейсы сервисов и репозиториев. Реализации подключаются в `Infrastructure`.
+Отдельный путь для чата проходит через `AgentController`, `AgentService` и `IAgentResponder`.
 
 ---
 
@@ -126,8 +150,9 @@ Controller → IMediator.Send(command/query) → ValidationBehavior → CachingB
   - история заказов, отмена, получение заказа;
   - жизненный цикл заказа: создан → оплачен → отправлен → доставлен → получен.
 - **Платежи**
-  - инициация платежа, переиспользование свежего `Pending`-интента (< 30 минут);
-  - подтверждение оплаты, идемпотентность, проверка владельца;
+  - демо-оплата в один клик через `POST /api/order/{orderId}/demo-pay`. Повторный запрос не меняет остаток второй раз.
+  - отдельный двухэтапный сценарий с созданием платежа или повторным использованием свежего `Pending`-платежа (< 30 минут),
+  - подтверждение оплаты с проверкой владельца,
   - частичный уникальный индекс: один `Pending`-платёж на заказ.
 - **Избранное** — добавление/удаление (идемпотентно), список, проверка.
 - **Отзывы** — один отзыв на пользователя и товар, рейтинг, медиафайлы, ответ администратора.
@@ -200,11 +225,10 @@ Axios-клиент (`shared/api/client.ts`) ходит на `/api`, подста
 
 ## Требования
 
-- **.NET SDK 8** (проекты `net8.0`) и **.NET SDK 9** — тестовые проекты на `net9.0`;
-  удобнее держать оба.
+- **.NET SDK 8** для приложения и `WebAPITests`, **.NET SDK 9** для трёх проектов модульных тестов.
 - **PostgreSQL 16+** (проверено на 18). База по умолчанию: `WebStoreProjectDb`, пользователь
   `postgres`.
-- **Node.js 20+** и npm (для frontend).
+- **Node.js 22.22+ или 24 LTS** и npm (для frontend).
 - **Docker + Docker Compose** — опционально, для контейнерного запуска и интеграционных тестов.
 - `dotnet-ef`:
   ```powershell
@@ -244,7 +268,8 @@ $env:JWT__KEY     = 'случайная-строка-минимум-32-байт�
 
 Обязательные:
 
-- `DB_PASSWORD` — иначе приложение падает на старте;
+- `ADMIN_PASSWORD` — для создания первого администратора на пустой базе,
+- `DB_PASSWORD` — пароль PostgreSQL,
 - `JWT__KEY` — минимум 32 байта (256 бит), иначе `JwtOptions.Load` бросает исключение.
 
 Опционально (нужны только для соответствующих фич):
@@ -283,16 +308,13 @@ dotnet run --project WebApi --launch-profile https
 - Swagger (только Development): `https://localhost:7197/swagger`
 
 Используйте профиль `https` — Vite-прокси настроен именно на `https://localhost:7197`.
-Профиль `https` идёт первым в `launchSettings.json`, поэтому `dotnet run --project WebApi`
-без `--launch-profile` тоже поднимает API на 7197. Профиль `http` (порт 5277) фронтендом
-не используется.
+Профиль `http` (порт 5277) фронтендом не используется.
 
-При старте выполняется seed:
+При первом запуске приложение создаёт начальные данные.
 
 - администратор `admin@store.com` с паролем из `ADMIN_PASSWORD`;
 - категории;
-- 1000 демо-товаров (проверка по количеству, без advisory-блокировки — см.
-  [Известные ограничения](#известные-ограничения)).
+- 1000 демо-товаров и, при включённом деморежиме, покупателя с подтверждённой почтой.
 
 Базовый seed (админ + категории) выполняется в транзакции под
 `pg_advisory_xact_lock(727001)`.
@@ -301,7 +323,7 @@ dotnet run --project WebApi --launch-profile https
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -312,7 +334,7 @@ Vite отдаёт приложение на `http://localhost:5173` и прок�
 
 ```powershell
 npm run build    # tsc -b && vite build
-npm run lint     # 0 ошибок (несколько warning'ов)
+npm run lint
 npm run preview
 ```
 
@@ -330,7 +352,9 @@ npm run preview
 | `JWT__KEY` | да | Ключ подписи JWT, ≥ 32 байт |
 | `JWT__ISSUER` | нет | Issuer токена (по умолчанию `MyAuthServer`) |
 | `JWT__AUDIENCE` | нет | Audience токена (по умолчанию `MyAuthClient`) |
-| `GROQ_API_KEY` | для агента | Ключ Groq |
+| `Jwt__LifetimeMinutes` | нет | Срок жизни нового JWT в минутах, по умолчанию 60 |
+| `Agent__Enabled` | нет | По умолчанию `true`. При `false` отключаются генерация ответов и очистка гостевых диалогов |
+| `GROQ_API_KEY` | для генерации ответов | Ключ Groq. Без него доступна история диалогов |
 | `Smtp__Password` | для email | Пароль приложения Gmail |
 | `IpInfo__ApiKey` | для геолокации | Ключ ipinfo.io |
 | `Database__MigrateOnStartup` | нет | `true` — применять миграции при старте (в Docker включено) |
@@ -477,13 +501,18 @@ docker compose down -v       # остановить и удалить данны
 
 | Метод | Путь | Описание |
 |---|---|---|
+| `GET` | `/status` | Настроена ли генерация ответов, без обращения к Groq |
 | `POST` | `/chat` | Сообщение ассистенту (гость или пользователь) |
 | `GET` | `/conversations` | Список диалогов |
 | `GET` | `/conversations/{sessionId}` | Диалог с сообщениями |
 | `PUT` | `/conversations/{sessionId}/title` | Переименовать диалог |
 | `DELETE` | `/conversations/{conversationId}` | Удалить диалог |
 
-Гостю выдаётся cookie `guest_id`; диалоги гостя хранятся 7 дней.
+Для гостя API создаёт cookie `guest_id`. После семи дней без активности гостевой диалог может быть удалён.
+Сообщения хранятся отдельно для отображения в интерфейсе. В `JsonState` сохраняется состояние сессии агентного фреймворка.
+Отправка, переименование и удаление одного диалога используют общий семафор на `sessionId`.
+Разные диалоги могут обрабатываться одновременно. Семафор действует в пределах процесса.
+При отключённом агенте или сбое провайдера отправка возвращает `503`. Отдельная политика для чата по умолчанию допускает 10 запросов в минуту на пользователя или IP гостя, затем возвращает `429`.
 
 ### Админка (`[Authorize(Roles = "Admin")]`)
 
@@ -499,6 +528,10 @@ docker compose down -v       # остановить и удалить данны
 ---
 
 ## База данных
+
+При обновлении старой базы сначала сделайте резервную копию. Миграция
+`CartConcurrencyAndRequiredRelations` объединяет повторяющиеся строки корзины по товару и суммирует количество.
+Откат миграции снимает уникальный индекс, но не восстанавливает исходное разбиение на строки.
 
 ### Миграции
 
@@ -528,7 +561,15 @@ dotnet ef migrations has-pending-model-changes --project Infrastructure --startu
 
 - **Optimistic concurrency** через системную колонку PostgreSQL `xmin` (EF Core
   concurrency token) — для `Product`, `Order`, `Payment`, `Review`, `Category`, `User`,
-  `PasswordResetCode`, `AgentConversation`.
+  `Cart`, `PasswordResetCode`, `AgentConversation`.
+- При изменении позиции меняется и `Cart.UpdatedAt`. EF проверяет исходный `xmin` корзины при сохранении.
+  При конфликте транзакция откатывается, клиент получает `409` и перечитывает корзину без автоматического повтора команды.
+  Это защищает от потери параллельной записи. Два последовательно обработанных добавления считаются отдельными действиями.
+- Оформление заказа блокирует корзину, затем отдельным запросом читает позиции с `FOR UPDATE NOWAIT`.
+  Если позицию уже меняют, запрос возвращает `409`. Товары блокируются в порядке возрастания ID.
+  Резерв меняют только операции с заказами. Администратор видит резерв и не может уменьшить складской остаток ниже него.
+- Изменения ролей выполняются под общей транзакционной блокировкой с повторной проверкой прав.
+  Выдача и использование кода сброса пароля синхронизируются по пользователю. Действует только последний код.
 - **Pessimistic locks** (`SELECT ... FOR NO KEY UPDATE` / `FOR UPDATE`) — только там, где
   это требуется инвариантом: checkout/резервирование остатков, инициация и подтверждение
   платежа, сброс пароля, удаление товара.
@@ -536,7 +577,8 @@ dotnet ef migrations has-pending-model-changes --project Infrastructure --startu
   - `Users.Email`, `Users.UserName`;
   - `Categories.NormalizedName` — вычисляемая колонка `lower(btrim("Name"))`;
   - `Products.NormalizedSku` — вычисляемая колонка `lower(btrim("Sku"))`;
-  - `Favorites (UserId, ProductId)`;
+  - `CartItems (CartId, ProductId)` — одна позиция товара в корзине. Миграция объединяет старые дубликаты, суммируя количество,
+  - `Favorites (UserId, ProductId)`,
   - `Reviews (UserId, ProductId)` — один отзыв на товар;
   - `Payments (OrderId) WHERE Status = 0` — один `Pending`-платёж на заказ.
 - **Базовый seed** (`SeedData`: админ, категории) защищён advisory-блокировкой
@@ -544,7 +586,7 @@ dotnet ef migrations has-pending-model-changes --project Infrastructure --startu
   создавали дубликаты. `ProductSeeder` этой блокировкой не покрыт.
 - PostgreSQL-ошибки маппятся в HTTP в `ExceptionHandlingMiddleware`:
   `23505 → 409 DUPLICATE_ENTRY`, `23503 → 409 REFERENCE_CONFLICT`,
-  `40001/40P01 → 409 CONCURRENCY_RETRY`, `DbUpdateConcurrencyException → 409`.
+  `40001/40P01/55P03 → 409 CONCURRENCY_RETRY`, `DbUpdateConcurrencyException → 409`.
 
 ---
 
@@ -576,81 +618,38 @@ dotnet test InfrastructureTests
 dotnet test WebAPITests --filter "FullyQualifiedName~AuthFlowTests"
 ```
 
-Особенности:
+### Что проверяется
 
-- `DomainTests`, `ApplicationTests`, `InfrastructureTests` — EF InMemory/Moq, без внешних
-  сервисов.
-- `WebAPITests` — Testcontainers.PostgreSql + Respawn, **нужен Docker**, тесты медленные.
-  После Respawn сид-админ удаляется, поэтому админ-тесты повышают пользователя и логинятся
-  заново.
-- Тестовые проекты таргетят `net9.0`, приложение — `net8.0`.
+- `DomainTests`, `ApplicationTests` и `InfrastructureTests` используют .NET 9, Moq и EF InMemory.
+  Для проверки семафоров агент заменяется управляемой имитацией ответа.
+- `WebAPITests` использует .NET 8, Docker, Testcontainers и Respawn. Тесты поднимают PostgreSQL 16,
+  применяют миграции и создают собственные учётные записи. Рабочая база и ключ Groq не нужны.
+- [Проверки конкурентности](WebAPITests/Concurrency/ConcurrencyTests.cs) охватывают параллельные покупки,
+  повторные платежи, правки корзины, одновременное изменение ролей и запросы сброса пароля.
+- [GitHub Actions](.github/workflows/ci.yml) при push и pull request запускает отдельные задания для модульных тестов,
+  интеграционных тестов и frontend (`npm ci`, ESLint, TypeScript, Vite).
+
+### Нагрузочные тесты
+
+В [инструкции по k6](loadtest/README.md) описаны стенд, подготовка пользователей, профили нагрузки и отчёты.
+Сценарии покрывают каталог, авторизацию, покупку с двухэтапной оплатой и смешанный трафик.
+Используйте отдельную тестовую базу. Скрипт сброса удаляет заказы и содержимое корзин.
 
 ---
 
 ## Известные ограничения
 
-### Безопасность
-
-- **Загрузка файлов** проверяет только клиентский `Content-Type`, а расширение берётся из
-  имени файла (`WebApi/Common/FileUploadValidation.cs`,
-  `Infrastructure/Services/LocalFileStorageService.cs`). Разрешён `image/svg+xml`.
-  Файлы раздаются из `wwwroot` через `UseStaticFiles`. Это позволяет stored XSS —
-  в продакшене нужен белый список расширений, проверка сигнатур, `nosniff`/CSP и отдельный
-  домен для uploads.
-- **Rate limiting покрывает auth-эндпоинты и общий флуд** — `login`, `register`, сброс
-  пароля, подтверждение/повторная отправка email и глобальные 600/мин на IP
-  (`WebApi/Common/RateLimiting`). Не ограничены: `/api/agent/chat`, загрузка файлов,
-  `checkout`/создание заказа — это следующие кандидаты на отдельные политики.
-- **JWT живёт 1 месяц** (`JwtService`), refresh-токенов и отзыва нет; сброс пароля не
-  инвалидирует выданные токены. `AuthResponseDto.ExpiresIn` при этом равен `AddHours(1)`.
-- **Ссылки в письмах** строятся из `Request.Host` (`UserController`, `OrderController`,
-  `CartController`) при `UseForwardedHeaders` с очищенными `KnownProxies` — возможна
-  подмена хоста в письмах (сброс пароля, подтверждение email). Для писем подтверждения
-  email можно задать явный `App:PublicApiUrl`; остальным письмам он пока не передаётся.
-- `GET /api/auth/confirm-email` анонимный и после подтверждения редиректит на
-  `App:FrontendUrl` (`/email-confirmed?status=success|already-confirmed|invalid`);
-  если `FrontendUrl` пуст — отдаётся HTML-страница. Секретом остаётся одноразовый
-  токен с истечением 24 часа.
-- `UnauthorizedAccessException` (System) не маппится в `ExceptionHandlingMiddleware` —
-  в ряде сценариев клиент получает `500` вместо `403`.
-
-### Данные
-
-- `CartItem.ProductId`, `OrderItem.ProductId` и `Review.UserId` — не-nullable, но связи
-  сконфигурированы как `DeleteBehavior.SetNull`. Удаление товара, лежащего в корзине,
-  или пользователя с отзывами приводит к нарушению `NOT NULL` (`23502`).
-- Платёжные стратегии — демо-заглушки (`Task.Delay`, `Success = true`), реальный шлюз не
-  подключён.
-
-### Frontend
-
-- `npm run lint` проходит: 0 ошибок, остаются только warning'и
-  `react-hooks/exhaustive-deps` и `react-refresh/only-export-components`.
-- `vite build` предупреждает о чанке > 500 kB — это не ошибка; при необходимости
-  можно включить code splitting.
-
-### Инфраструктура
-
-- Базовые образы зафиксированы на .NET 8. Поддержка .NET 8 LTS завершилась 10.11.2026,
-  поэтому образы больше не получают security-патчи. Планируемый переход — .NET 10 LTS
-  (не .NET 9: его поддержка закончилась в мае 2026).
-- Compose использует `postgres:16-alpine`, локальная разработка — PostgreSQL 18;
-  при переносе дампов между версиями учитывайте разницу мажоров.
-- `WebApi/wwwroot` исключён из образа: локальные загрузки не попадают в Docker,
-  для них используется volume `uploads`.
-
-### Прочее
-
-- `UpdateProfileCommandHandler` — пустая заготовка; эндпоинта обновления профиля нет.
-- Блокировка/разблокировка пользователей в `AdminUsersController` закомментирована.
-- Пустые тесты-заглушки: `ApplicationTests/Cart/CheckoutHandlerTests.cs` (пустой файл),
-  `CancelOrderHandlerTests.cs`, `UpdateProductHandlerTests.cs`, `WebAPITests/UnitTest1.cs`.
-- `CategoryRepository.DeleteAllAsync` не используется.
-- `ApplicationTests` ссылается на `Infrastructure` (необычно для unit-проекта).
-- В корне лежат посторонние файлы: `OrderTests.txt`, `WebApi/web_store.db`,
-  `WebApi/web_store.sql`, `WebApi/data.sql` (артефакты SQLite), а также `package.json`/
-  `node_modules` в корне (Tailwind-зависимости, дублирующие `frontend`).
-- CI (`.github/workflows`) не настроен.
+- Оплата имитируется. Магазин не принимает платёжные реквизиты и не проводит реальные списания.
+- Приложение рассчитано на один экземпляр API. Кэш, лимиты запросов и очередь писем находятся в памяти процесса.
+  Запрос, начатый до инвалидации, может вернуть прежнее значение. Новые чтения используют новую версию группы.
+- Срок действия JWT в `ExpiresIn` совпадает с `exp`. Нет refresh-токенов и общего механизма отзыва ранее выданных JWT.
+  После смены пароля или роли старые токены могут оставаться действительными до истечения срока.
+- Для загрузок проверяются размер, расширение, MIME-тип и сигнатура. SVG запрещён.
+  Проверка заголовка файла не заменяет полную проверку содержимого. Загруженные файлы хранятся в `wwwroot` или в томе `uploads`.
+- Для публичного развёртывания нужно ограничить доверенные прокси и разрешённые хосты, настроить SMTP,
+  обновить версию .NET и убрать демонстрационные учётные записи. Для ссылок подтверждения почты доступен `App:PublicApiUrl`.
+- Каталог использует сгенерированные товары и локальную заглушку для отсутствующих фотографий.
+  При удалении товара его позиции в корзинах удаляются каскадно. Внешние ключи запрещают удалять товары и пользователей с историей заказов.
 
 ---
 

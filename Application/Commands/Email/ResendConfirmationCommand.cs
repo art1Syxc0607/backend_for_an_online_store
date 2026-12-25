@@ -9,6 +9,6 @@ namespace Application.Commands.Email;
 
 public class ResendConfirmationCommand : IRequest
 {
-    public string Email { get; init; }
+    public string Email { get; init; } = string.Empty;
     public string BaseUrl { get; set; } = string.Empty;
 }

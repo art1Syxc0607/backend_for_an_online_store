@@ -28,7 +28,7 @@ public class ClearCartHandler : IRequestHandler<ClearCartCommand>
 
         try
         {
-            var cart = await _cartRepository.GetCartForUpdateAsync(command.UserId, ct);
+            var cart = await _cartRepository.GetCartForModificationAsync(command.UserId, ct);
 
             // Идемпотентность: очистка отсутствующей корзины - не ошибка.
             // Раньше здесь бросался DomainException, из-за чего DELETE /api/cart/clear

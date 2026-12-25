@@ -284,7 +284,7 @@ public class ValidatorTests
     {
         var validator = new EditReviewCommandValidator();
 
-        var result = validator.TestValidate(new EditReviewCommamd
+        var result = validator.TestValidate(new EditReviewCommand
         {
             ReviewId = 1,
             UserId = 1
@@ -299,7 +299,7 @@ public class ValidatorTests
     {
         var validator = new EditReviewCommandValidator();
 
-        var result = validator.TestValidate(new EditReviewCommamd
+        var result = validator.TestValidate(new EditReviewCommand
         {
             ReviewId = 1,
             UserId = 1,

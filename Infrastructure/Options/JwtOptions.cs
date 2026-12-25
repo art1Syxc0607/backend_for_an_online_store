@@ -8,6 +8,7 @@ public sealed class JwtOptions
     public const string SectionName = "Jwt";
     public const int MinKeyLengthBytes = 32;
 
+    public int LifetimeMinutes { get; set; } = 60;
     public string Key { get; set; } = string.Empty;
     public string Issuer { get; set; } = string.Empty;
     public string Audience { get; set; } = string.Empty;
@@ -23,10 +24,14 @@ public sealed class JwtOptions
 
         var options = new JwtOptions
         {
+            LifetimeMinutes = configuration.GetValue("Jwt:LifetimeMinutes", 60),
             Key = section["Key"] ?? string.Empty,
             Issuer = section["Issuer"] ?? string.Empty,
             Audience = section["Audience"] ?? string.Empty
         };
+
+        if (options.LifetimeMinutes <= 0)
+            throw new InvalidOperationException("Jwt:LifetimeMinutes must be positive.");
 
         if (string.IsNullOrWhiteSpace(options.Key))
         {

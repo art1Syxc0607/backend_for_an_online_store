@@ -15,6 +15,8 @@ public class RateLimitOptions
     /// </summary>
     public bool Enabled { get; set; } = true;
 
+    public RateLimitPolicyOptions AgentChat { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
+
     /// <summary>Мягкий лимит на весь API: только против флуда.</summary>
     public RateLimitPolicyOptions Global { get; set; } = new()
     {

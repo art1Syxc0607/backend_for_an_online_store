@@ -9,7 +9,7 @@ namespace Application.DTOs.Product;
 public class ProductResponseDto
 {
     public int Id { get; init; }
-    public string Name { get; init; }
+    public string Name { get; init; } = string.Empty;
     public string? Description { get; init; }
     public decimal Price { get; init; }
     public int StockQuantity { get; init; }
@@ -19,7 +19,7 @@ public class ProductResponseDto
     public double AverageRating { get; init; }
     public int CountOfReviews { get; init; }
 
-    public int AmountOfRecieved { get; init; } 
+    public int AmountOfReceived { get; init; }
     public int AmountOfPaid { get; init; } 
     public int AmountOfCanceled { get; init; } 
     public int CountOfOrdersContainThisProduct { get; init; }

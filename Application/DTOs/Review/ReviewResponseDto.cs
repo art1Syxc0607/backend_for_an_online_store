@@ -14,7 +14,7 @@ public record class ReviewResponseDto
     public string UserName { get; init; } = string.Empty;
     public int ProductId { get; init; }
     public string ProductName { get; init; } = string.Empty;
-    public string Text { get; init; }
+    public string Text { get; init; } = string.Empty;
     public int Rating { get; init; } // 1-5 stars
     public bool IsVerifiedPurchase { get; init; }
     public List<string> ImagesUrls { get; init; } = new List<string>();

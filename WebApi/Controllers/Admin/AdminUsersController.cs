@@ -94,43 +94,9 @@ public class AdminUsersController : ControllerBase
         return NoContent();
     }
 
-    //[HttpPost("{userId}/block")]
-    //public async Task<IActionResult> BlockUser(int userId, [FromBody] string? reason = null)
-    //{
-    //    var command = new BlockUserCommand
-    //    {
-    //        UserId = userId,
-    //        AdminId = GetCurrentUserId(),
-    //        Reason = reason
-    //    };
-
-    //    await _mediator.Send(command);
-    //    return NoContent();
-    //}
-
-    //[HttpPost("{userId}/unblock")]
-    //public async Task<IActionResult> UnblockUser(int userId)
-    //{
-    //    var command = new UnblockUserCommand
-    //    {
-    //        UserId = userId
-    //    };
-
-    //    await _mediator.Send(command);
-    //    return NoContent();
-    //}
-
-    //[HttpGet("{userId}/orders")]
-    //public async Task<ActionResult<List<OrderResponseDto>>> GetUserOrders(int userId)
-    //{
-    //    var query = new GetUserOrdersQuery { UserId = userId };
-    //    var result = await _mediator.Send(query);
-    //    return Ok(result);
-    //}
-
     private int GetCurrentUserId()
     {
         var claim = User.FindFirst("userId") ?? User.FindFirst(ClaimTypes.NameIdentifier);
-        return int.Parse(claim!.Value);
+        return int.TryParse(claim?.Value, out var id) ? id : throw new Domain.Exceptions.UnauthorizedException();
     }
 }

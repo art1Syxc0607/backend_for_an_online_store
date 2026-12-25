@@ -9,9 +9,9 @@ public class CheckoutCommand : IRequest<int>, ICacheInvalidatingCommand // Id of
     [Required]
     public int UserId { get; init; }
     [Required]
-    public string ShippingAddress { get; init; }
+    public string ShippingAddress { get; init; } = string.Empty;
     [Required]
-    public string BaseUrl { get; init; }
+    public string BaseUrl { get; init; } = string.Empty;
 
     public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Products];
 }

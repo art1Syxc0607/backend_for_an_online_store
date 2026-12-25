@@ -27,10 +27,9 @@ public class DecreaseCartItemHandler : IRequestHandler<DecreaseCartItemCommand>
 
         try
         {
-            var cart = await _cartRepository.GetCartForUpdateAsync(request.UserId, ct);
+            var cart = await _cartRepository.GetCartForModificationAsync(request.UserId, ct);
             if (cart == null)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
                 throw new NotFoundException("Cart not found");
             }
 

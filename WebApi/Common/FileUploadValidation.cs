@@ -7,7 +7,7 @@ namespace WebApi.Common;
 /// </summary>
 public static class FileUploadValidation
 {
-    public static string? Validate(IReadOnlyCollection<IFormFile>? files, bool required = false)
+    public static async Task<string?> ValidateAsync(IReadOnlyCollection<IFormFile>? files, CancellationToken ct, bool required = false)
     {
         if (files == null || files.Count == 0)
             return required ? "No files uploaded" : null;
@@ -27,6 +27,12 @@ public static class FileUploadValidation
 
             if (!AllowedFileTypes.IsAllowed(file.ContentType))
                 return $"File '{file.FileName}' has unsupported type: {file.ContentType}";
+
+            await using var input = file.OpenReadStream();
+            var header = new byte[Math.Min(256, file.Length)];
+            await input.ReadExactlyAsync(header, ct);
+            if (!AllowedFileTypes.Matches(file.FileName, file.ContentType, header))
+                return "File extension, content type and signature must match a supported media format.";
 
             totalLength += file.Length;
 

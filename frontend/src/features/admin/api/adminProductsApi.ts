@@ -13,7 +13,7 @@ export interface AdminProductDto {
     availableQuantity: number
     averageRating: number
     countOfReviews: number
-    amountOfRecieved: number
+    amountOfReceived: number
     amountOfPaid: number
     amountOfCanceled: number
     countOfOrdersContainThisProduct: number
@@ -69,10 +69,16 @@ export interface UpdateProductRequest {
     price?: number
     purchasePrice?: number
     stockQuantity?: number
-    reservedQuantity?: number
     categoryId?: number
     description?: string
     sku?: string
+}
+
+// Send only edited fields so a stale form cannot restore stock sold during editing.
+export function productChanges(original: AdminProductDto, values: Omit<UpdateProductRequest, 'id'>): UpdateProductRequest {
+    const changes = Object.entries(values).filter(([key, value]) =>
+        value !== undefined && value !== original[key as keyof AdminProductDto])
+    return { id: original.id, ...Object.fromEntries(changes) }
 }
 
 // ✅ Добавить товар
@@ -96,7 +102,7 @@ export async function addProduct(request: AddProductRequest): Promise<number> {
 
 // ✅ Обновить товар
 export async function updateProduct(request: UpdateProductRequest): Promise<void> {
-    await apiClient.put('/admin/product', request)
+    if (Object.keys(request).length > 1) await apiClient.put('/admin/product', request)
 }
 
 // ✅ Удалить товар
@@ -137,7 +143,7 @@ export interface LowStockProductDto {
     stockQuantity: number
     reservedQuantity: number
     availableQuantity: number
-    amountOfRecieved: number
+    amountOfReceived: number
     amountOfPaid: number
     amountOfCanceled: number
     countOfOrdersContainThisProduct: number

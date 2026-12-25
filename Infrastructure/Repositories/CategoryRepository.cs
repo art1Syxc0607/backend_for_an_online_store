@@ -55,11 +55,6 @@ public class CategoryRepository : ICategoryRepository
         await Task.CompletedTask;
     }
 
-    public async Task DeleteAllAsync()
-    {
-       await _dbContext.Categories.ExecuteDeleteAsync();
-    }
-
     public async Task<bool> ExistByIdAsync(int categoryId, CancellationToken ct = default)
     {
         return await _dbContext.Categories.AnyAsync(c => c.Id == categoryId, ct);

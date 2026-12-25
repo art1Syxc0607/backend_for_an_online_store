@@ -11,7 +11,7 @@ public class Cart
     public DateTime UpdatedAt { get; private set; }
 
     // Навигационные свойства
-    public virtual User User { get; private set; }
+    public virtual User User { get; private set; } = null!;
     public virtual IReadOnlyCollection<CartItem> Items => _items.AsReadOnly();
 
     private Cart() { }
@@ -20,17 +20,16 @@ public class Cart
     {
         User = user ?? throw new DomainException("User cannot be null.");
         UserId = user.Id;
-        UpdatedAt = DateTime.UtcNow;
+        Touch();
     }
 
     // Бизнес-методы
-    public void AddItem(Product product, int quantity) // if there's this product in the cart it increases quantity
-        // else adds this product into the curt
+    public void AddItem(Product product, int quantity)
     {
         if (product == null) throw new DomainException("Product cannot be null.");
         if (quantity <= 0) throw new DomainException("Quantity must be positive.");
         if (product.StockQuantity < quantity)
-            throw new DomainException($"Not enough stock. Available: {product.StockQuantity}"); // ?, this is just cart
+            throw new DomainException($"Not enough stock. Available: {product.StockQuantity}");
 
         var existingItem = _items.FirstOrDefault(i => i.ProductId == product.Id);
         if (existingItem != null)
@@ -41,7 +40,7 @@ public class Cart
         {
             _items.Add(new CartItem(this, product, quantity));
         }
-        UpdatedAt = DateTime.UtcNow;
+        Touch();
     }
     // 1. Удалить ВЕСЬ товар из корзины
     public void RemoveItem(int productId)
@@ -49,7 +48,7 @@ public class Cart
         var item = _items.FirstOrDefault(i => i.ProductId == productId);
         if (item == null) throw new DomainException("Item not found in cart.");
         _items.Remove(item);
-        UpdatedAt = DateTime.UtcNow;
+        Touch();
     }
 
     // 2. Уменьшить КОЛИЧЕСТВО товара (на 1 или на указанное число)
@@ -72,7 +71,7 @@ public class Cart
             item.DecreaseQuantity(quantity); // ← метод в CartItem
         }
 
-        UpdatedAt = DateTime.UtcNow;
+        Touch();
     }
 
     // обновить количество до конкретного значения
@@ -86,13 +85,21 @@ public class Cart
             throw new DomainException("Item not found in cart.");
 
         item.SetQuantity(newQuantity);
-
+        Touch();
     }
 
     public void Clear()
     {
         _items.Clear();
-        UpdatedAt = DateTime.UtcNow;
+        Touch();
+    }
+
+    // A child change must update the cart row so EF checks its xmin.
+    // PostgreSQL timestamps have microsecond precision.
+    private void Touch()
+    {
+        var now = DateTime.UtcNow;
+        UpdatedAt = now > UpdatedAt ? now : UpdatedAt.AddMicroseconds(1);
     }
 
     public decimal GetTotalPrice()

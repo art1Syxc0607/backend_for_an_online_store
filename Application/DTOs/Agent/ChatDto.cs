@@ -16,5 +16,6 @@ public class ChatDto
     /// <summary>
     /// ID сессии. Если null — создаётся новый диалог.
     /// </summary>
+    [MaxLength(100)]
     public string? SessionId { get; set; }
 }

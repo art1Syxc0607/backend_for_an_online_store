@@ -14,7 +14,7 @@ public class CreateOrderCommand : IRequest<int>, ICacheInvalidatingCommand
     [Required]
     public int UserId { get; init; }
     [Required]
-    public string ShippingAddress { get; init; }
+    public string ShippingAddress { get; init; } = string.Empty;
     [Required]
     public string BaseUrl { get; set; } = string.Empty; // ✅ Из контроллера
 

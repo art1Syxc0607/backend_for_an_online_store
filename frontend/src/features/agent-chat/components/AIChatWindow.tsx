@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { useConversations, useConversation, useChatActions, usePendingChatMessage } from '../hooks/useChat'
+import { useAgentStatus, useBusySessions, useConversations, useConversation, useChatActions, usePendingChatMessage } from '../hooks/useChat'
 import ConversationSidebar from './ConversationSidebar'
 import ChatMessageBubble from './ChatMessageBubble'
 import type { ChatMessageDto } from '../api/agentApi'
@@ -37,6 +37,9 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
     const { sendMessage } = useChatActions()
     const pendingMessage = usePendingChatMessage(activeChat.key)
     const isSending = pendingMessage !== undefined
+    const status = useAgentStatus()
+    const busy = useBusySessions()
+    const disabled = !status.data?.available || isSending || busy.has(activeChat.key)
     const input = composers[activeChat.key]?.text ?? ''
     const error = composers[activeChat.key]?.error
 
@@ -54,7 +57,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
     const handleSend = async () => {
         const { key: chatKey, sessionId } = activeChat
         const text = input.trim()
-        if (!text || isSending || sendingKeys.current.has(chatKey)) return
+        if (!text || disabled || sendingKeys.current.has(chatKey)) return
 
         sendingKeys.current.add(chatKey)
         updateInput('')
@@ -155,7 +158,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
                             <div className="text-5xl mb-3">👋</div>
                             <h3 className="font-bold mb-1">Привет! Я AI Ассистент</h3>
                             <p className="text-sm text-gray-500 max-w-xs mx-auto">
-                                Могу помочь с выбором товаров, ответить на вопросы о заказах
+                                Могу найти товары по названию, категории и цене.
                             </p>
                             <div className="mt-4 space-y-2 max-w-xs mx-auto">
                                 {[
@@ -165,6 +168,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
                                 ].map((hint) => (
                                     <button
                                         key={hint}
+                                        disabled={disabled}
                                         onClick={() => updateInput(hint)}
                                         className="w-full text-left text-sm px-3 py-2 bg-white border rounded-lg hover:border-blue-500 hover:bg-blue-50 transition"
                                     >
@@ -207,6 +211,11 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
 
                 {/* Input */}
                 <div className="border-t p-2 bg-white">
+                    {!status.isPending && !status.data?.available && (
+                        <p role="status" className="mb-2 text-sm text-gray-600">
+                            ИИ-помощник сейчас недоступен. Вы можете просматривать историю диалогов.
+                        </p>
+                    )}
                     {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
                     <div className="flex items-end gap-2">
                         <textarea
@@ -215,7 +224,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
                             onKeyDown={handleKeyDown}
                             placeholder="Напишите сообщение..."
                             rows={1}
-                            disabled={isSending}
+                            disabled={disabled}
                             className="flex-1 px-3 py-2 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm max-h-24"
                             style={{ minHeight: '40px' }}
                         />
@@ -223,7 +232,7 @@ export default function AIChatWindow({ onClose, onDragStart }: Props) {
                             type="button"
                             aria-label="Отправить сообщение"
                             onClick={handleSend}
-                            disabled={!input.trim() || isSending}
+                            disabled={!input.trim() || disabled}
                             className="p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

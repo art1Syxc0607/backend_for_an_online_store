@@ -30,7 +30,7 @@ public sealed class DemoPayOrderCommandHandler(
                 ?? throw new NotFoundException("Order", command.OrderId);
 
             if (order.UserId != command.UserId)
-                throw new UnauthorizedAccessException("This order doesn't belong to you");
+                throw new ForbiddenException("This order doesn't belong to you");
 
             if (order.Status != OrderStatus.Pending)
             {

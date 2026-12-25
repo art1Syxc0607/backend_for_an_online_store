@@ -4,23 +4,20 @@ using Application.Interfaces.Agent;
 using Domain.Entities.Agent;
 using Domain.Exceptions;
 using Infrastructure.Options;
-using Microsoft.Agents.AI;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Text.Json;
 
 namespace Infrastructure.Services.Agent;
 
 public class AgentService
 {
-    private readonly AIAgent _agent;
+    private readonly IAgentResponder _responder;
+    public bool IsAvailable => _responder.IsAvailable;
     private readonly IAgentConversationRepository _conversationRepository;
     private readonly IAgentMessageRepository _messageRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly AgentOptions _options;
     private readonly ILogger<AgentService> _logger;
-    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     // Семафоры на sessionId для защиты от параллельных запросов к одной сессии.
     // Запись удаляется, когда с ней больше никто не работает, чтобы словарь
@@ -67,14 +64,14 @@ public class AgentService
     }
 
     public AgentService(
-        AIAgent agent,
+        IAgentResponder responder,
         IAgentConversationRepository conversationRepository,
         IAgentMessageRepository messageRepository,
         IUnitOfWork unitOfWork,
         IOptions<AgentOptions> options,
         ILogger<AgentService> logger)
     {
-        _agent = agent;
+        _responder = responder;
         _conversationRepository = conversationRepository;
         _messageRepository = messageRepository;
         _unitOfWork = unitOfWork;
@@ -93,12 +90,24 @@ public class AgentService
             throw new DomainException("Either UserId or GuestId is required");
 
         // Определяем sessionId (генерируем для новых диалогов)
-        string sessionId = request.SessionId ?? Guid.NewGuid().ToString();
+        if (!IsAvailable)
+            throw AgentResponder.Unavailable();
 
-        // 🔒 Защита от параллельных запросов к одной сессии.
-        // Семафор гарантирует, что два запроса с одинаковым SessionId не будут
-        // читать одно состояние JsonState, вызывать агента дважды и перезаписывать
-        // изменения друг друга (lost update).
+        string sessionId = string.IsNullOrWhiteSpace(request.SessionId)
+            ? Guid.NewGuid().ToString()
+            : request.SessionId;
+
+        using var lease = await LockSessionAsync(sessionId, ct);
+        return await ChatWithLockAsync(request, sessionId, ct);
+    }
+
+    private sealed class SessionLease(string id, SessionLockEntry entry) : IDisposable
+    {
+        public void Dispose() => ReleaseEntry(id, entry);
+    }
+
+    private static async Task<SessionLease> LockSessionAsync(string sessionId, CancellationToken ct)
+    {
         var lockEntry = AcquireEntry(sessionId);
         try
         {
@@ -112,14 +121,7 @@ public class AgentService
             throw;
         }
 
-        try
-        {
-            return await ChatWithLockAsync(request, sessionId, ct);
-        }
-        finally
-        {
-            ReleaseEntry(sessionId, lockEntry);
-        }
+        return new SessionLease(sessionId, lockEntry);
     }
 
     private async Task<ChatResponse> ChatWithLockAsync(
@@ -142,7 +144,7 @@ public class AgentService
         {
             conversation = await _conversationRepository
                 .GetByConversationIdAsync(sessionId, ct)
-                ?? throw new DomainException($"Session {sessionId} not found");
+                ?? throw new NotFoundException($"Session {sessionId} not found");
 
             // Проверка владельца
             var isOwner = request.UserId.HasValue
@@ -150,7 +152,7 @@ public class AgentService
                 : conversation.IsOwnedByGuest(request.GuestId!);
 
             if (!isOwner)
-                throw new UnauthorizedAccessException("You don't own this conversation");
+                throw new ForbiddenException("You don't own this conversation");
 
             // ✅ Проверка "неактивности" вместо ExpiresAt
             if (conversation.IsExpired(_options.GuestConversationRetentionDays))
@@ -166,67 +168,14 @@ public class AgentService
         var userMessage = AgentMessage.User(conversation, request.Message);
         await _messageRepository.AddAsync(userMessage, ct);
 
-        // 3. Восстанавливаем AgentSession
-        AgentSession agentSession;
-
-        if (string.IsNullOrWhiteSpace(conversation.JsonState))
-        {
-            agentSession = await _agent.CreateSessionAsync(ct);
-        }
-        else
-        {
-            var jsonElement = JsonSerializer.Deserialize<JsonElement>(
-                conversation.JsonState, JsonOptions);
-
-            agentSession = await _agent.DeserializeSessionAsync(
-                jsonElement,
-                jsonSerializerOptions: JsonOptions,
-                cancellationToken: ct);
-        }
-
-        // 4. Запускаем агента (внешний вызов — может упасть)
-        string responseText;
-        try
-        {
-            var response = await _agent.RunAsync(request.Message, agentSession, cancellationToken: ct);
-            responseText = response.Text;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            _logger.LogError(ex, "Agent RunAsync failed for session {SessionId}", sessionId);
-            throw new DomainException("ИИ-помощник временно недоступен. Попробуйте позже.");
-        }
-
-        // 5. Сохраняем ответ ассистента
-        var assistantMessage = AgentMessage.Assistant(conversation, responseText);
-        await _messageRepository.AddAsync(assistantMessage, ct);
-
-        // 6. Обновляем состояние (внутри UpdateState обновится LastMessageAt)
-        var serializedSession = await _agent.SerializeSessionAsync(agentSession, JsonOptions, ct);
-        conversation.UpdateState(serializedSession.GetRawText());
+        // No database transaction is held during the external call.
+        var (responseText, state) = await _responder.ReplyAsync(request.Message, conversation.JsonState, ct);
+        await _messageRepository.AddAsync(AgentMessage.Assistant(conversation, responseText), ct);
+        conversation.UpdateState(state);
         conversation.IncrementMessageCount(2);
 
-        // 7. Явная транзакция вокруг SaveChanges с оптимистической блокировкой xmin.
-        // При конфликте (другой запрос уже обновил эту сессию) EF выбросит
-        // DbUpdateConcurrencyException — мы откатываем транзакцию и кидаем
-        // DomainException, который middleware мапит в 409 Conflict.
-        await _unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            await _unitOfWork.SaveChangesAsync(ct);
-            await _unitOfWork.CommitTransactionAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-            _logger.LogWarning(ex, "Concurrency conflict for session {SessionId}", sessionId);
-            throw new DomainException("Разговор был обновлён другим запросом. Повторите попытку.");
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-            throw;
-        }
+        // A single SaveChanges is atomic. Let the middleware translate xmin conflicts to 409.
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new ChatResponse
         {
@@ -285,7 +234,7 @@ public class AgentService
     {
         var conversation = await _conversationRepository
             .GetByConversationIdAsync(sessionId, ct)
-            ?? throw new DomainException($"Session {sessionId} not found");
+            ?? throw new NotFoundException($"Session {sessionId} not found");
 
         // ✅ Проверка владельца
         var isOwner = userId.HasValue
@@ -293,7 +242,7 @@ public class AgentService
             : guestId != null && conversation.IsOwnedByGuest(guestId);
 
         if (!isOwner)
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "You don't own this conversation");
 
         var messages = await _messageRepository
@@ -333,10 +282,10 @@ public class AgentService
         if (newTitle.Length > 200)
             throw new DomainException("NewTitle is too long (max 200)");
 
-        // ✅ 2. Загружаем диалог
+        using var lease = await LockSessionAsync(conversationId, ct);
         var conversation = await _conversationRepository
             .GetByConversationIdAsync(conversationId, ct)
-            ?? throw new DomainException($"Session {conversationId} not found");
+            ?? throw new NotFoundException($"Session {conversationId} not found");
 
         // ✅ 3. Проверка владельца
         var isOwner = userId.HasValue
@@ -351,7 +300,7 @@ public class AgentService
                 conversationId,
                 userId.HasValue ? $"user {userId}" : $"guest {guestId}");
 
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "You don't own this conversation");
         }
 
@@ -386,7 +335,7 @@ public class AgentService
         if (string.IsNullOrWhiteSpace(conversationId))
             throw new DomainException("ConversationId is required");
 
-        // ✅ Чёткая логика: только user
+        using var lease = await LockSessionAsync(conversationId, ct);
         var deleted = await _conversationRepository
             .DeleteByUserAndConversationIdAsync(
                 userId, conversationId, ct);
@@ -421,7 +370,7 @@ public class AgentService
         if (string.IsNullOrWhiteSpace(guestId))
             throw new DomainException("GuestId is required");
 
-        // ✅ Чёткая логика: только guest
+        using var lease = await LockSessionAsync(conversationId, ct);
         var deleted = await _conversationRepository
             .DeleteByGuestAndConversationIdAsync(
                 guestId, conversationId, ct);

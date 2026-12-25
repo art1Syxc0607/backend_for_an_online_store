@@ -28,35 +28,33 @@ public class PromoteToAdminHandler : IRequestHandler<PromoteToAdminCommand>
 
     public async Task Handle(PromoteToAdminCommand request, CancellationToken ct)
     {
-        var user = await _userRepository.GetByIdAsync(request.UserId, ct);
-        if (user == null)
-            throw new DomainException("User not found");
+        await _unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            await _userRepository.LockRoleChangesAsync(ct);
+            var user = await _userRepository.GetByIdAsync(request.UserId, ct);
+            if (user == null)
+                throw new NotFoundException("User not found");
 
-        var admin = await _userRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
-            throw new DomainException("Admin not found");
-        if(admin.Role != Domain.Enums.UserRole.Admin) 
-            throw new DomainException("User is not admin");
+            var admin = await _userRepository.GetByIdAsync(request.AdminId, ct);
+            if (admin?.Role != Domain.Enums.UserRole.Admin || !admin.IsActive)
+                throw new ForbiddenException("An active administrator is required");
 
-        // ✅ Нельзя повысить самого себя
-        if (user.Id == admin.Id)
-            throw new DomainException("Already an admin.");
+            // ✅ Нельзя повысить самого себя
+            if (user.Id == admin.Id)
+                throw new DomainException("Already an admin.");
 
-        var oldRole = user.Role;
-        user.PromoteToAdmin();
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        _logger.LogWarning(
-        "User promoted to Admin: AdminId {AdminId}, AdminEmail {AdminEmail}, TargetUserId " +
-        "{TargetUserId}," +
-        " TargetEmail {TargetEmail}, OldRole {OldRole}, NewRole {NewRole}, Time {Time}",
-            admin.Id,
-            admin.Email,
-            user.Id,
-            user.Email,
-            oldRole,
-            user.Role,
-            DateTime.UtcNow
-        );
+            var oldRole = user.Role;
+            user.PromoteToAdmin();
+            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.CommitTransactionAsync(ct);
+            _logger.LogInformation("Admin {AdminId} changed role of user {UserId} from {OldRole} to {NewRole}",
+                admin.Id, user.Id, oldRole, user.Role);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

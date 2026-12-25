@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate, Link } from 'react-router'
 import {
+    type AdminProductDto,
     getAdminProductById,
-    updateProduct,
+    updateProduct, productChanges,
     uploadProductFiles,
     deleteProductFiles,
 } from '../api/adminProductsApi'
@@ -16,7 +17,7 @@ export default function AdminProductDetailPage() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
     const queryClient = useQueryClient()
-    const [isEditing, setIsEditing] = useState(false)
+    const [editing, setEditing] = useState<AdminProductDto | null>(null)
 
     const { data: product, isLoading, error } = useQuery({
         queryKey: ['admin', 'product', id],
@@ -56,7 +57,7 @@ export default function AdminProductDetailPage() {
                 </div>
                 <div className="flex gap-2">
                     <button
-                        onClick={() => setIsEditing(true)}
+                        onClick={() => setEditing(product)}
                         className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
                     >
                         ✏️ Редактировать
@@ -205,7 +206,7 @@ export default function AdminProductDetailPage() {
                             </div>
                             <div>
                                 <dt className="text-gray-500">Получено единиц</dt>
-                                <dd className="font-medium">{product.amountOfRecieved}</dd>
+                                <dd className="font-medium">{product.amountOfReceived}</dd>
                             </div>
                             <div>
                                 <dt className="text-gray-500">Отменено единиц</dt>
@@ -236,15 +237,16 @@ export default function AdminProductDetailPage() {
 
             {/* Модалка редактирования товара */}
             <AdminModal
-                isOpen={isEditing}
+                isOpen={!!editing}
                 title="Редактировать товар"
-                onClose={() => setIsEditing(false)}
+                onClose={() => setEditing(null)}
                 maxWidth="lg"
             >
                 <ProductForm
-                    product={product}
+                    product={editing}
                     onSubmit={async (data, media) => {
-                        await updateProduct({ id: product.id, ...data })
+                        if (!editing) return
+                        await updateProduct(productChanges(editing, data))
                         if (media.removedUrls.length)
                             await deleteProductFiles(product.id, media.removedUrls)
                         if (media.newFiles.length)
@@ -252,9 +254,9 @@ export default function AdminProductDetailPage() {
 
                         await queryClient.invalidateQueries({ queryKey: ['admin', 'product', id] })
                         queryClient.invalidateQueries({ queryKey: ['admin', 'products'] })
-                        setIsEditing(false)
+                        setEditing(null)
                     }}
-                    onCancel={() => setIsEditing(false)}
+                    onCancel={() => setEditing(null)}
                 />
             </AdminModal>
         </div>

@@ -22,5 +22,5 @@ public enum ConfirmEmailResult
 public class ConfirmEmailCommand : IRequest<ConfirmEmailResult>
 {
     public int UserId { get; init; }
-    public string Token { get; init; }
+    public string Token { get; init; } = string.Empty;
 }

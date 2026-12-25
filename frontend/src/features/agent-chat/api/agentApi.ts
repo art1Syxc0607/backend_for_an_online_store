@@ -1,5 +1,10 @@
 ﻿import { apiClient } from '@/shared/api/client'
 
+export async function getAgentStatus() {
+    const { data } = await apiClient.get<{ available: boolean }>('/agent/status')
+    return data
+}
+
 export interface ChatRequest {
     message: string
     sessionId?: string

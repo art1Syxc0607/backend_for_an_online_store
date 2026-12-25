@@ -23,7 +23,6 @@ public interface ICategoryRepository
     Task UpdateAsync(Category category);
 
     Task DeleteAsync(Category category);
-    Task DeleteAllAsync();
 
     Task<bool> ExistByIdAsync(int categoryId, CancellationToken ct = default);
 

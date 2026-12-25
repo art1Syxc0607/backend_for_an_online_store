@@ -77,6 +77,7 @@ export default function OrderActions({ orderId, status, size = 'md' }: Props) {
             setDialog(null)
             // ✅ Откат при ошибке
             queryClient.invalidateQueries({ queryKey: ['order-history'] })
+            queryClient.invalidateQueries({ queryKey: ['order', orderId] })
         }
     }
 
@@ -94,6 +95,7 @@ export default function OrderActions({ orderId, status, size = 'md' }: Props) {
             setDialog(null)
             // ✅ Откат при ошибке
             queryClient.invalidateQueries({ queryKey: ['order-history'] })
+            queryClient.invalidateQueries({ queryKey: ['order', orderId] })
         }
     }
 
@@ -126,7 +128,7 @@ export default function OrderActions({ orderId, status, size = 'md' }: Props) {
                     </button>
                 )}
 
-                {(status === 'Pending' || status === 'Paid') && (
+                {status === 'Pending' && (
                     <button
                         onClick={() => setDialog('cancel')}
                         disabled={isPaying}

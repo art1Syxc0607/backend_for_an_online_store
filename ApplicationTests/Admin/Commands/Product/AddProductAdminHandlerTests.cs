@@ -183,12 +183,13 @@ public class AddProductAdminHandlerTests
             .ReturnsAsync("/images/products/1/img1.jpg")
             .ThrowsAsync(new InvalidOperationException("upload failed"));
 
+        var unit = new Mock<IUnitOfWork>();
         var handler = new AddProductCommandHandler(
             productRepoMock.Object,
             Mock.Of<ICategoryRepository>(),
             fileStorageMock.Object,
             Mock.Of<ILogger<AddProductCommandHandler>>(),
-            Mock.Of<IUnitOfWork>()
+            unit.Object
         );
 
         // Act
@@ -198,8 +199,8 @@ public class AddProductAdminHandlerTests
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("upload failed");
 
-        productRepoMock.Verify(x => x.DeleteProductAsync(
-            It.IsAny<Domain.Entities.Product>(), It.IsAny<CancellationToken>()), Times.Once);
+        unit.Verify(x => x.RollbackTransactionAsync(CancellationToken.None), Times.Once);
+        unit.Verify(x => x.CommitTransactionAsync(It.IsAny<CancellationToken>()), Times.Never);
 
         fileStorageMock.Verify(x => x.DeleteMultipleFilesAsync(
             It.Is<List<string>>(urls => urls.Count == 1 && urls[0] == "/images/products/1/img1.jpg"),

@@ -69,6 +69,19 @@ public class RateLimitingTests : IClassFixture<RateLimitedWebApplicationFactory>
         profile.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task Chat_WithoutProvider_StillAllowsHistoryAndLimitsGeneration()
+    {
+        var status = await _client.GetFromJsonAsync<Dictionary<string, bool>>("/api/agent/status");
+        status!["available"].Should().BeFalse();
+        var message = new { message = "hello" };
+        var first = await _client.PostAsJsonAsync("/api/agent/chat", message);
+        first.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        var second = await _client.PostAsJsonAsync("/api/agent/chat", message);
+        second.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await _client.GetAsync("/api/agent/conversations")).EnsureSuccessStatusCode();
+    }
+
     private async Task ConfirmEmailAsync(string email)
     {
         using var scope = _factory.Services.CreateScope();

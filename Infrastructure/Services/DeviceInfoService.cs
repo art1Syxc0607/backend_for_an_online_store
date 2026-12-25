@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UAParser;
+using Application.Interfaces;
 
 namespace Infrastructure.Services;
 
@@ -34,20 +35,20 @@ public class DeviceInfoService : IDeviceInfoService
                 deviceType = clientInfo.Device.Family;
                 deviceModel = clientInfo.Device.Model ?? "Unknown";
             }
-            else if (clientInfo.UserAgent.Family.Contains("Windows", StringComparison.OrdinalIgnoreCase))
+            else if (clientInfo.UA.Family.Contains("Windows", StringComparison.OrdinalIgnoreCase))
             {
                 deviceType = "Desktop";
             }
-            else if (clientInfo.UserAgent.Family.Contains("Mac", StringComparison.OrdinalIgnoreCase))
+            else if (clientInfo.UA.Family.Contains("Mac", StringComparison.OrdinalIgnoreCase))
             {
                 deviceType = "Desktop";
             }
-            else if (clientInfo.UserAgent.Family.Contains("iPhone", StringComparison.OrdinalIgnoreCase) ||
-                     clientInfo.UserAgent.Family.Contains("iPad", StringComparison.OrdinalIgnoreCase))
+            else if (clientInfo.UA.Family.Contains("iPhone", StringComparison.OrdinalIgnoreCase) ||
+                     clientInfo.UA.Family.Contains("iPad", StringComparison.OrdinalIgnoreCase))
             {
                 deviceType = "Mobile";
             }
-            else if (clientInfo.UserAgent.Family.Contains("Android", StringComparison.OrdinalIgnoreCase))
+            else if (clientInfo.UA.Family.Contains("Android", StringComparison.OrdinalIgnoreCase))
             {
                 deviceType = "Mobile";
             }

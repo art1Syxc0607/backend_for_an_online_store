@@ -33,12 +33,12 @@ public class SendOrderConfirmationHandler : IRequestHandler<SendOrderConfirmatio
         // 1. Получаем заказ // before
         //var order = await _orderRepository.GetOrder(command.OrderId, ct);
         //if (order == null)
-        //    throw new DomainException("Order not found");
+        //    throw new NotFoundException("Order not found");
 
         //// 2. Получаем пользователя
         //var user = await _userRepository.GetByIdAsync(command.Order.UserId, ct);
         //if (user == null)
-        //    throw new DomainException("User not found");
+        //    throw new NotFoundException("User not found");
 
         // 3. Генерируем письмо
         var emailDto = new EmailDto

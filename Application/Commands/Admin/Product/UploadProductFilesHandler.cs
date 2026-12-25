@@ -43,7 +43,7 @@ public class UploadProductFilesHandler : IRequestHandler<UploadProductFilesComma
             if (product == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Product with ID {command.ProductId} not found");
+                throw new NotFoundException($"Product with ID {command.ProductId} not found");
             }
 
             if (command.Files == null || command.Files.Count == 0)
@@ -112,7 +112,7 @@ public class UploadProductFilesHandler : IRequestHandler<UploadProductFilesComma
             catch
             {
                 // ✅ Компенсация: БД откатит SaveChanges, а файлы удаляем вручную
-                await TryDeleteUploadedFilesAsync(uploadedUrls, ct);
+                await TryDeleteUploadedFilesAsync(uploadedUrls, CancellationToken.None);
                 throw;
             }
         }

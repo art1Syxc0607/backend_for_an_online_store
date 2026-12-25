@@ -346,7 +346,7 @@ public class ConcurrencyTests : IntegrationTestBase
 
         // Проверяем состояние БД: согласованный конечный статус
         var order = await GetOrderFromDbAsync(orderId);
-        (order.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
+        (order!.Status == OrderStatus.Paid || order.Status == OrderStatus.Cancelled)
             .Should().BeTrue("заказ не может быть одновременно оплачен и отменён");
 
         var paidPaymentCount = await CountPaidPaymentsInDbAsync();
@@ -413,33 +413,136 @@ public class ConcurrencyTests : IntegrationTestBase
     }
 
     // =====================================================================
-    // P1: Cart races
+    // Cart races
     // =====================================================================
 
     [Fact]
-    public async Task Cart_WhenSameProductAddedConcurrently_NoLostUpdates()
+    public async Task Checkout_WhenItemIsLocked_ReturnsConflictAndPreservesCart()
+    {
+        var client = await CreateUserClientAsync("locked@mail.com", "Test123!@#", "LockedBuyer");
+        var productId = await CreateProductAsync();
+        await AddToCartAsync(client, productId);
+        await ExecuteDbAsync(async db =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""SELECT 1 FROM "CartItems" WHERE "ProductId" = {productId} FOR UPDATE""");
+            var result = await CheckoutAsync(client).WaitAsync(TimeSpan.FromSeconds(5));
+            result.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            await tx.RollbackAsync();
+        });
+        (await CountOrdersInDbAsync()).Should().Be(0);
+        (await CheckoutAsync(client)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Cart_StaleQuantityChange_RollsBackAllItemChanges()
+    {
+        var client = await CreateUserClientAsync("stale@mail.com", "Test123!@#", "StaleBuyer");
+        var userId = await GetCurrentUserIdFromClientAsync(client);
+        var productId = await CreateProductAsync();
+        await AddToCartAsync(client, productId);
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var repo = scope.ServiceProvider.GetRequiredService<ICartRepository>();
+        var stale = await repo.GetCartForModificationAsync(userId);
+        stale!.SetQuantity(productId, 5);
+
+        var update = await client.PutAsJsonAsync("/api/cart/items", new { productId, quantity = 3 });
+        update.EnsureSuccessStatusCode();
+        var unit = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => unit.SaveChangesAsync());
+
+        var cart = await client.GetFromJsonAsync<CartResponseDto>("/api/cart");
+        cart!.Items.Should().ContainSingle().Which.Quantity.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task ProductEdit_CannotEraseReservation_AndOnlyOwnerCanPay()
+    {
+        var buyer = await CreateUserClientAsync("owner@mail.com", "Test123!@#", "Buyer");
+        var id = await CreateProductAsync(stock: 5);
+        var orderId = await CreateOrderViaApiAsync(buyer, id, 2);
+        SetAuthToken(await LoginAsAdminAsync());
+
+        var forbidden = await Client.PostAsync($"/api/order/{orderId}/demo-pay", null);
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var edit = await Client.PutAsJsonAsync("/api/admin/product", new { id, name = "Edited", reservedQuantity = 0 });
+        edit.EnsureSuccessStatusCode();
+        (await GetProductFromDbAsync(id))!.ReservedQuantity.Should().Be(2);
+
+        var invalid = await Client.PutAsJsonAsync("/api/admin/product", new { id, stockQuantity = 1 });
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await buyer.PostAsync($"/api/order/{orderId}/demo-pay", null)).EnsureSuccessStatusCode();
+        var product = await GetProductFromDbAsync(id);
+        product!.ReservedQuantity.Should().Be(0);
+        product.StockQuantity.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Admins_DemotingEachOther_KeepOneAdmin()
+    {
+        var other = await CreateUserClientAsync("second@mail.com", "Test123!@#", "Second");
+        await MakeUserAdminAsync(other);
+        await ReloginAsync(other, "second@mail.com", "Test123!@#");
+        SetAuthToken(await LoginAsAdminAsync());
+        var firstId = await GetCurrentUserIdFromClientAsync(Client);
+        var secondId = await GetCurrentUserIdFromClientAsync(other);
+
+        var responses = await RunConcurrently(
+            () => Client.PostAsync($"/api/admin/users/{secondId}/demote", null),
+            () => other.PostAsync($"/api/admin/users/{firstId}/demote", null));
+        responses.Count(r => r.IsSuccessStatusCode).Should().Be(1);
+        responses.Count(r => r.StatusCode == HttpStatusCode.Forbidden).Should().Be(1);
+        (await QueryDbAsync(db => db.Users.CountAsync(u => u.Role == UserRole.Admin))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ResetRequests_AreSerialized_AndOlderCodesStayInvalid()
+    {
+        const string email = "reset@mail.com";
+        await RegisterAndLoginAsync(email);
+        var userId = await QueryDbAsync(db => db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync());
+        await ExecuteDbAsync(async db =>
+        {
+            db.PasswordResetCodes.Add(new PasswordResetCode(userId, "old"));
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""UPDATE "PasswordResetCodes" SET "CreatedAt" = {DateTime.UtcNow.AddMinutes(-2)} WHERE "UserId" = {userId}""");
+        });
+
+        var responses = await RunConcurrently(
+            () => Client.PostAsJsonAsync("/api/auth/change-password", new { email }),
+            () => Client.PostAsJsonAsync("/api/auth/change-password", new { email }));
+        responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.OK);
+        var codes = await QueryDbAsync(db => db.PasswordResetCodes.Where(c => c.UserId == userId)
+            .OrderBy(c => c.Id).ToListAsync());
+        codes.Should().HaveCount(2);
+        codes[0].IsUsed.Should().BeTrue();
+        codes[1].IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task Cart_WhenSameProductAddedConcurrently_NoLostUpdates(int initial)
     {
         // Arrange — продукт с остатком 5 шт., один пользователь
         var productId = await CreateProductAsync("CartItem", 100m, 5);
         var client = await CreateUserClientAsync("buyer@mail.com", "Test123!@#", "Buyer");
 
-        // Act — добавляем один и тот же товар в корзину дважды одновременно
+        if (initial > 0) await AddToCartAsync(client, productId, initial);
         var responses = await RunConcurrently(
             () => AddToCartRequestAsync(client, productId, 1),
             () => AddToCartRequestAsync(client, productId, 1)
         );
 
-        // Assert — оба запроса успешны
-        responses.All(r => r.IsSuccessStatusCode).Should().BeTrue();
-
-        // Проверяем корзину
-        var cartResponse = await client.GetAsync("/api/cart");
-        cartResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var cart = await cartResponse.Content.ReadFromJsonAsync<CartResponseDto>();
-        cart!.Items.Should().NotBeEmpty("в корзине должен быть товар");
-        var item = cart.Items.FirstOrDefault(i => i.ProductId == productId);
-        item.Should().NotBeNull("товар должен быть в корзине");
-        item.Quantity.Should().BeGreaterThan(0);
+        responses.Should().OnlyContain(r => r.IsSuccessStatusCode || r.StatusCode == HttpStatusCode.Conflict);
+        var added = responses.Count(r => r.IsSuccessStatusCode);
+        added.Should().BePositive();
+        var cart = await client.GetFromJsonAsync<CartResponseDto>("/api/cart");
+        cart!.Items.Should().ContainSingle(x => x.ProductId == productId)
+            .Which.Quantity.Should().Be(initial + added);
     }
 
     // =====================================================================
@@ -447,7 +550,7 @@ public class ConcurrencyTests : IntegrationTestBase
     // =====================================================================
 
     [Fact]
-    public async Task Review_WhenSameUserEditsConcurrently_OneGets409()
+    public async Task Review_WhenSameUserEditsConcurrently_BothWritesAreSerialized()
     {
         // Arrange — продукт, пользователь с Received-заказом и существующий отзыв
         var productId = await CreateProductAsync("ReviewEditItem", 100m, 5);
@@ -510,7 +613,7 @@ public class ConcurrencyTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UpdateProduct_WhenTwoUpdatesRace_OneGets409()
+    public async Task UpdateProduct_WhenTwoUpdatesRace_BothWritesAreSerialized()
     {
         // Arrange — продукт и пользователь с ролью Admin. Роль повышаем в БД,
         // а затем перелогиниваемся: в старом JWT роль ещё "User".
@@ -581,7 +684,7 @@ public class ConcurrencyTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UploadProductFiles_WhenTwoUploadsRace_OneGets409()
+    public async Task UploadProductFiles_WhenTwoUploadsRace_BothAreSaved()
     {
         // Arrange — продукт и пользователь с ролью Admin
         var productId = await CreateProductAsync("UploadProduct", 100m, 10);
@@ -591,13 +694,13 @@ public class ConcurrencyTests : IntegrationTestBase
         await ReloginAsync(client, "admin2@mail.com", "Test123!@#");
 
         // Act — две одновременные загрузки файлов одного продукта
-        var bytes1 = System.Text.Encoding.UTF8.GetBytes("fake-jpeg-content-1");
+        var bytes1 = new byte[] { 0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9 };
         var file1 = new ByteArrayContent(bytes1);
         file1.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
         var content1 = new MultipartFormDataContent();
         content1.Add(file1, "files", "test1.jpg");
 
-        var bytes2 = System.Text.Encoding.UTF8.GetBytes("fake-jpeg-content-2");
+        var bytes2 = new byte[] { 0xff, 0xd8, 0xff, 0xe1, 0xff, 0xd9 };
         var file2 = new ByteArrayContent(bytes2);
         file2.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
         var content2 = new MultipartFormDataContent();
@@ -651,7 +754,7 @@ public class ConcurrencyTests : IntegrationTestBase
     // =====================================================================
 
     [Fact]
-    public async Task Cart_WhenTwoUsersUpdateQuantityConcurrently_NoLostUpdates()
+    public async Task Cart_WhenSameUserSetsQuantityConcurrently_OnlySuccessfulWritesPersist()
     {
         // Arrange — продукт с остатком 5 шт., один пользователь, товар уже в корзине
         var productId = await CreateProductAsync("CartQtyItem", 100m, 5);
@@ -673,20 +776,15 @@ public class ConcurrencyTests : IntegrationTestBase
 
         var responses = await Task.WhenAll(update1, update2);
 
-        // Assert — оба succès, количество соответствует одному из двух значений
-        responses.All(r => r.IsSuccessStatusCode).Should().BeTrue();
-
-        var cartResponse = await client.GetAsync("/api/cart");
-        cartResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var cart = await cartResponse.Content.ReadFromJsonAsync<CartResponseDto>();
-        cart!.Items.Should().NotBeEmpty();
-        var item = cart.Items.FirstOrDefault(i => i.ProductId == productId);
-        item.Should().NotBeNull();
-        item.Quantity.Should().BeOneOf(3, 5);
+        responses.Should().OnlyContain(r => r.IsSuccessStatusCode || r.StatusCode == HttpStatusCode.Conflict);
+        var accepted = new[] { 3, 5 }.Where((_, i) => responses[i].IsSuccessStatusCode).ToArray();
+        accepted.Should().NotBeEmpty();
+        var cart = await client.GetFromJsonAsync<CartResponseDto>("/api/cart");
+        cart!.Items.Should().ContainSingle().Which.Quantity.Should().BeOneOf(accepted);
     }
 
     [Fact]
-    public async Task Cart_WhenAddAndClearConcurrently_ClearWinsOrAddWinsConsistently()
+    public async Task Cart_WhenAddingDuringCheckout_EachSuccessfulAdditionIsCountedOnce()
     {
         // Arrange — продукт с остатком 5 шт., один пользователь, товар в корзине
         var productId = await CreateProductAsync("CartClearItem", 100m, 5);
@@ -694,27 +792,28 @@ public class ConcurrencyTests : IntegrationTestBase
 
         await AddToCartAsync(client, productId, 1);
 
-        // Act — добавляем товар и очищаем корзину одновременно
+        // Act — добавляем товар и оформляем заказ одновременно
         var addTask = client.PostAsJsonAsync("/api/cart", new
         {
             ProductId = productId,
             Quantity = 1
         });
-        var clearTask = client.PostAsJsonAsync("/api/cart/Checkout", new
+        var checkoutTask = client.PostAsJsonAsync("/api/cart/Checkout", new
         {
             ShippingAddress = "ул. Ленина, д. 1"
         });
 
-        var responses = await Task.WhenAll(addTask, clearTask);
+        var responses = await Task.WhenAll(addTask, checkoutTask);
 
-        // Assert — один succès, другой может быть succès или ошибка, но состояние консистентно
-        // (корзина либо пуста после checkout, либо содержит товары)
-        var cartResponse = await client.GetAsync("/api/cart");
-        cartResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var cart = await cartResponse.Content.ReadFromJsonAsync<CartResponseDto>();
-        cart.Should().NotBeNull();
-        // Если checkout прошёл, корзина пуста; если нет — содержит товар
-        // Главное: нет потерянного обновления
+        foreach (var response in responses)
+            Assert.True(response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.Conflict,
+                $"{response.RequestMessage?.RequestUri}: {await response.Content.ReadAsStringAsync()}");
+        var cart = await client.GetFromJsonAsync<CartResponseDto>("/api/cart");
+        var ordered = await QueryDbAsync(db => db.OrderItems.Where(i => i.ProductId == productId)
+            .SumAsync(i => i.Quantity));
+        (ordered + cart!.Items.Sum(i => i.Quantity)).Should().Be(responses[0].IsSuccessStatusCode ? 2 : 1);
+        ordered.Should().BeGreaterThanOrEqualTo(responses[1].IsSuccessStatusCode ? 1 : 0);
+        (await GetProductFromDbAsync(productId))!.ReservedQuantity.Should().Be(ordered);
     }
 
     // =====================================================================

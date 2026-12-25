@@ -1,10 +1,10 @@
 ﻿import { Link } from 'react-router'
 import { useCart } from '../hooks/useCart'
-import { useCartDrawer } from '../context/CartContext'
+import { useCartDrawer } from '../context/useCartDrawer'
 
 export default function CartDrawer() {
     const { isOpen, closeCart } = useCartDrawer()
-    const { cart, isLoading, updateQuantity, removeFromCart, isUpdating } = useCart()
+    const { cart, isLoading, updateQuantity, removeFromCart, isUpdating, writeError } = useCart()
 
     return (
         <>
@@ -35,6 +35,7 @@ export default function CartDrawer() {
                         </button>
                     </div>
 
+                    {writeError && <p role="alert" className="p-4 text-sm text-red-700">{writeError}</p>}
                     {/* Body */}
                     <div className="flex-1 overflow-y-auto p-4">
                         {isLoading ? (
@@ -150,7 +151,8 @@ export default function CartDrawer() {
 
                             <Link
                                 to="/checkout"
-                                onClick={closeCart}
+                                aria-disabled={isUpdating}
+                                onClick={(event) => isUpdating ? event.preventDefault() : closeCart()}
                                 className="block w-full px-6 py-3 bg-blue-500 text-white text-center rounded-lg hover:bg-blue-600 font-medium"
                             >
                                 Оформить заказ

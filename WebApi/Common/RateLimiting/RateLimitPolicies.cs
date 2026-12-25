@@ -7,6 +7,7 @@ namespace WebApi.Common.RateLimiting;
 /// </summary>
 public static class RateLimitPolicies
 {
+    public const string AgentChat = "agent-chat";
     public const string AuthLogin = "auth-login";
     public const string AuthRegister = "auth-register";
     public const string AuthRequestReset = "auth-request-reset";

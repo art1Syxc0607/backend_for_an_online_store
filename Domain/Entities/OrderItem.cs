@@ -7,14 +7,14 @@ public class OrderItem
     public int Id { get; private set; }
     public int OrderId { get; private set; }
     public int ProductId { get; private set; }
-    public string ProductNameAtPurchase { get; private set; }
+    public string ProductNameAtPurchase { get; private set; } = string.Empty;
     public decimal PriceAtPurchase { get; private set; }
     public decimal PurchasePriceAtPurchase { get; private set; }
     public int Quantity { get; private set; }
     public DateTime CreatedAt { get; private set; }
 
-    public virtual Order Order { get; private set; }
-    public virtual Product Product { get; private set; }
+    public virtual Order Order { get; private set; } = null!;
+    public virtual Product Product { get; private set; } = null!;
 
     private OrderItem() { }
 

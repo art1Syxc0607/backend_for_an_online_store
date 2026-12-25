@@ -8,8 +8,8 @@ namespace Application.DTOs.File;
 
 public class FileUploadDto
 {
-    public Stream Stream { get; init; }
-    public string FileName { get; init; }
-    public string ContentType { get; init; }
+    public required Stream Stream { get; init; }
+    public string FileName { get; init; } = string.Empty;
+    public string ContentType { get; init; } = string.Empty;
     public long Length { get; init; }
 }

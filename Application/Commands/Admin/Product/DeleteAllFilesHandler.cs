@@ -41,7 +41,7 @@ public class DeleteAllFilesHandler : IRequestHandler<DeleteAllFilesCommand>
             if (product == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException($"Product with ID {command.ProductId} not found");
+                throw new NotFoundException($"Product with ID {command.ProductId} not found");
             }
 
             // 1. Запоминаем файлы и сначала очищаем ссылки в БД

@@ -27,20 +27,18 @@ namespace WebApi.Controllers.Admin;
 public class AdminProductsController : ControllerBase
 {
     private readonly IMediator _mediator;
-    private readonly IFileStorageService _fileStorageService;
 
-    public AdminProductsController(IMediator mediator, IFileStorageService fileStorageService)
+    public AdminProductsController(IMediator mediator)
     {
         _mediator = mediator;
-        _fileStorageService = fileStorageService;
     }
 
     [HttpPost]
     public async Task<ActionResult<int>> AddProduct([FromForm] AddProductDto dto, CancellationToken ct)
     {
-        var validationError = FileUploadValidation.Validate(dto.Files);
+        var validationError = await FileUploadValidation.ValidateAsync(dto.Files, ct);
         if (validationError != null)
-            return BadRequest(validationError);
+            throw new Domain.Exceptions.DomainException(validationError, "INVALID_UPLOAD");
 
         var command = new AddProductCommand
         {
@@ -55,7 +53,7 @@ public class AdminProductsController : ControllerBase
             {
                 Stream = f.OpenReadStream(),
                 FileName = f.FileName,
-                ContentType = f.ContentType,
+                ContentType = f.ContentType.ToLowerInvariant(),
                 Length = f.Length,
             }).ToList(),
 
@@ -94,7 +92,6 @@ public class AdminProductsController : ControllerBase
             Price = dto.Price,
             PurchasePrice = dto.PurchasePrice,
             StockQuantity = dto.StockQuantity,
-            ReservedQuantity = dto.ReservedQuantity,
             CategoryId = dto.CategoryId,
             Name = dto.Name,
             Description = dto.Description,
@@ -113,9 +110,9 @@ public class AdminProductsController : ControllerBase
     [FromForm] List<IFormFile> files,
         CancellationToken ct)
     {
-        var validationError = FileUploadValidation.Validate(files, required: true);
+        var validationError = await FileUploadValidation.ValidateAsync(files, ct, required: true);
         if (validationError != null)
-            return BadRequest(validationError);
+            throw new Domain.Exceptions.DomainException(validationError, "INVALID_UPLOAD");
 
         // 2. Команда
         var command = new UploadProductFilesCommand
@@ -125,7 +122,7 @@ public class AdminProductsController : ControllerBase
             {
                 Stream = f.OpenReadStream(),
                 FileName = f.FileName,
-                ContentType = f.ContentType,
+                ContentType = f.ContentType.ToLowerInvariant(),
                 Length = f.Length
             }).ToList()
         };

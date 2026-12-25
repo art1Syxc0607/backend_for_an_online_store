@@ -133,11 +133,11 @@ public class RegisterHandler : IRequestHandler<RegisterCommand, AuthResponseDto>
 
         return new AuthResponseDto
         {
-            Token = jwtToken,
+            Token = jwtToken.Token,
             UserId = user.Id,
             Email = user.Email,
             UserName = user.UserName,
-            ExpiresIn = DateTime.UtcNow.AddHours(1),
+            ExpiresIn = jwtToken.ExpiresAt,
             IsEmailConfirmed = user.IsEmailConfirmed
         };
     }

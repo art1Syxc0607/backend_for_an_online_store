@@ -9,7 +9,7 @@ namespace Application.DTOs.Admin.Product;
 public class AdminProductDto
 {
     public int Id { get; init; }
-    public string Name { get; init; }
+    public string Name { get; init; } = string.Empty;
     public string? Description { get; init; }
     public decimal Price { get; init; }
     public decimal PurchasePrice { get; init; }
@@ -20,7 +20,7 @@ public class AdminProductDto
     public double AverageRating { get; init; }
     public int CountOfReviews { get; init; }
 
-    public int AmountOfRecieved { get; init; }
+    public int AmountOfReceived { get; init; }
     public int AmountOfPaid { get; init; }
     public int AmountOfCanceled { get; init; }
     public int CountOfOrdersContainThisProduct { get; init; }

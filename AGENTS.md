@@ -37,7 +37,7 @@ Controllers never touch EF or repositories directly.
 - Docker Compose reads the same variable from `.env` and passes it to the `api` container as
   `JWT__KEY`; the legacy `JWT_KEY` name is still accepted as a fallback (see
   `docker-compose.yml`, `.env.example`).
-- The AI agent needs `GROQ_API_KEY`; sending email needs `Smtp:Password` in `appsettings.json`.
+- The AI agent needs `GROQ_API_KEY`; sending email needs `Smtp__Password` in the environment.
   These are optional for startup but required for those features.
 - `Program.cs` seeds the database on startup (admin, categories, 1000 products) and rethrows on
   failure, so a broken DB connection prevents startup.
@@ -50,13 +50,12 @@ Controllers never touch EF or repositories directly.
 dotnet run --project WebApi --launch-profile https   # https://localhost:7197
 ```
 
-Use the `https` profile: the Vite dev proxy targets `https://localhost:7197`. The default launch
-profile is `http` (port 5277), which the frontend proxy does **not** use. Swagger:
+Use the `https` profile: the Vite dev proxy targets `https://localhost:7197`. The `http` profile (port 5277) is not used by the frontend proxy. Swagger:
 `https://localhost:7197/swagger` (Development only).
 
 ### EF migrations
 
-`Program.cs` does **not** apply migrations automatically — run them manually. Because EF tooling
+Run migrations manually for local development. Compose sets `Database__MigrateOnStartup=true`. Because EF tooling
 executes `Program.cs` up to `builder.Build()`, the JWT fail-fast check also runs, so export the
 required secrets first:
 
@@ -76,7 +75,7 @@ Everything is self-contained in `frontend/`:
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev      # Vite dev server, proxies /api -> https://localhost:7197
 npm run build    # tsc -b && vite build
 npm run lint
@@ -84,8 +83,7 @@ npm run lint
 
 - Source is organized by feature (`src/features/<name>/`), with shared API/UI in `src/shared/`.
 - Axios client base URL is `/api`; it reads the JWT from `localStorage["access_token"]`.
-- **Gotcha:** `frontend/eslint.config.js` is a copy of `vite.config.ts` (imports `defineConfig`
-  from `vite`). `npm run lint` will fail until it is rewritten as a real ESLint flat config.
+- Use Node.js 22.22+ or 24 and run both lint and build before publishing.
 
 ## Tests
 
@@ -95,16 +93,14 @@ dotnet test WebAPITests --filter "FullyQualifiedName~AuthFlowTests"   # single c
 dotnet test DomainTests                                             # unit project only
 ```
 
-- Source projects target `net8.0`; all four test projects target `net9.0`.
+- Source projects target `net8.0`; `WebAPITests` targets `net8.0` and the three unit projects target `net9.0`.
 - `WebAPITests` integration tests use **Testcontainers.PostgreSql + Respawn** and need Docker;
   they are slow. Unit suites (`DomainTests`, `ApplicationTests`, `InfrastructureTests`) use EF
   InMemory / Moq and need no external services.
 - Integration tests provide their own initial admin password through the test factory.
 
-## Stray / misleading files
+## Repository notes
 
-- `OrderTests.txt` at the repo root is a loose `.txt` file, not part of any project (never compiled).
-- `WebApi/web_store.db`, `WebApi/web_store.sql`, `WebApi/data.sql` are leftover SQLite artifacts;
-  the application uses PostgreSQL.
+- Local uploads, SQL dumps and legacy SQLite databases are ignored. Keep `WebApi/wwwroot/.gitkeep` for clean checkouts.
 - `ApplicationTests` references (and in the `.sln` depends on) `Infrastructure` — unusual for a
   unit-test project; assume Application-layer tests may still pull in infrastructure types.

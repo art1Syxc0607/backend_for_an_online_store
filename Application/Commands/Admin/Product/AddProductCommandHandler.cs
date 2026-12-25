@@ -47,7 +47,7 @@ public class AddProductCommandHandler : IRequestHandler<AddProductCommand, int>
         {
             var category = await _categoryRepository.GetByIdAsync(command.CategoryId.Value, ct);
             if (category == null)
-                throw new DomainException($"Category {command.CategoryId} not found");
+                throw new NotFoundException($"Category {command.CategoryId} not found");
         }
 
         // 2. Валидация ДО записи в БД и на диск — чтобы не создавать товар
@@ -79,7 +79,7 @@ public class AddProductCommandHandler : IRequestHandler<AddProductCommand, int>
             product.UpdateDetails(sku: command.Sku);
 
         var uploadedUrls = new List<string>();
-        var productPersisted = false;
+        await _unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
@@ -88,7 +88,6 @@ public class AddProductCommandHandler : IRequestHandler<AddProductCommand, int>
             //    использовать product.Id в пути загрузки нельзя.
             await _productRepository.AddProductAsync(product, ct);
             await _unitOfWork.SaveChangesAsync(ct);
-            productPersisted = true;
 
             // 5. Если есть файлы — загружаем их в папку уже существующего товара
             if (files.Count > 0)
@@ -123,6 +122,7 @@ public class AddProductCommandHandler : IRequestHandler<AddProductCommand, int>
                 await _unitOfWork.SaveChangesAsync(ct);
             }
 
+            await _unitOfWork.CommitTransactionAsync(ct);
             _logger.LogInformation(
                 "Product created successfully: ProductId {ProductId}, Name {Name}, Price {Price}, " +
                 "Stock {Stock}",
@@ -136,28 +136,15 @@ public class AddProductCommandHandler : IRequestHandler<AddProductCommand, int>
         }
         catch
         {
-            // 7. Компенсация. Сначала откатываем запись товара в БД,
-            //    затем удаляем уже загруженные физические файлы.
-            if (productPersisted)
-                await TryDeleteProductAsync(product, ct);
-
-            await TryDeleteUploadedFilesAsync(uploadedUrls, ct);
+            try
+            {
+                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
+            finally
+            {
+                await TryDeleteUploadedFilesAsync(uploadedUrls, CancellationToken.None);
+            }
             throw;
-        }
-    }
-
-    private async Task TryDeleteProductAsync(Domain.Entities.Product product, CancellationToken ct)
-    {
-        try
-        {
-            await _productRepository.DeleteProductAsync(product, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "Failed to roll back product {ProductId} after media upload error",
-                product.Id);
         }
     }
 

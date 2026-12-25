@@ -33,20 +33,19 @@ public class AddToCartCommandHandler : IRequestHandler<AddToCartCommand>
 
         try
         {
-            // 1. Получаем и блокируем корзину
-            var cart = await _cartRepository.GetCartForUpdateAsync(request.UserId, ct);
+            // 1. Загружаем корзину с версией для проверки при сохранении
+            var cart = await _cartRepository.GetCartForModificationAsync(request.UserId, ct);
             if (cart == null)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
                 throw new NotFoundException("Cart not found");
             }
 
             // 2. Получаем товар
-            var product = await _productRepository.GetByIdAsync(request.ProductId, ct);
+            var product = cart.Items.FirstOrDefault(i => i.ProductId == request.ProductId)?.Product
+                ?? await _productRepository.GetByIdAsync(request.ProductId, ct);
             if (product == null)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException("Product not found");
+                throw new NotFoundException("Product not found");
             }
 
             // 3. Добавляем в корзину (бизнес-логика внутри сущности)

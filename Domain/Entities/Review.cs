@@ -14,7 +14,7 @@ public class Review
     public int Id { get; private set; }
     public int UserId { get; private set; }
     public int ProductId { get; private set; }
-    public string Text { get; private set; }
+    public string Text { get; private set; } = string.Empty;
     public int Rating { get; private set; } // 1-5 stars
     public bool IsVerifiedPurchase { get; private set; }
 
@@ -28,8 +28,8 @@ public class Review
 
 
     // навигацонные свойства
-    public virtual User User { get; private set; }
-    public virtual Product Product { get; private set; }
+    public virtual User User { get; private set; } = null!;
+    public virtual Product Product { get; private set; } = null!;
     //public IReadOnlyCollection<string> ImageUrls => _imageUrls.AsReadOnly();
     //public IReadOnlyCollection<string> VideoUrls => _videoUrls.AsReadOnly();
 
@@ -55,7 +55,7 @@ public class Review
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void TestsSetReviewId(int id)
+    internal void TestsSetReviewId(int id)
     {
         Id = id;
     }

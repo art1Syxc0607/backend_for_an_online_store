@@ -39,10 +39,10 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand>
             // Lock order first, then products in ascending Id order.
             var order = await _orderRepository.GetOrderForUpdateAsync(command.OrderId, ct);
             if (order == null)
-                throw new DomainException("Order not found");
+                throw new NotFoundException("Order not found");
 
             if (order.UserId != command.UserId)
-                throw new DomainException("This order doesn't belong to this user");
+                throw new ForbiddenException("This order doesn't belong to this user");
 
             var productIds = order.Items
                 .Select(i => i.ProductId)
@@ -52,7 +52,7 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand>
 
             var products = await _productRepository.GetByIdsForUpdateAsync(productIds, ct);
             if (products.Count != productIds.Count)
-                throw new DomainException("Some products from the order were not found");
+                throw new NotFoundException("Some products from the order were not found");
 
             order.Cancel();
 

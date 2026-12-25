@@ -64,7 +64,7 @@ public class RegisterHandlerTests
         _tokenGeneratorMock.Setup(x => x.GenerateEmailConfirmationToken())
             .Returns("token123");
         _jwtServiceMock.Setup(x => x.GenerateToken(It.IsAny<User>()))
-            .Returns("jwtToken123");
+            .Returns(("jwtToken123", DateTime.UtcNow.AddHours(1)));
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

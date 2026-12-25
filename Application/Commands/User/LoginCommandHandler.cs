@@ -2,7 +2,6 @@
 using Application.DTOs.User;
 using Application.Interfaces;
 using Domain.Exceptions;
-using Infrastructure.Services;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System;
@@ -64,7 +63,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponseDto
                 request.Email,
                 request.UserIP ?? "Unknown"
             );
-            throw new DomainException("Invalid email or password.");
+            throw new UnauthorizedException("Invalid email or password.");
         }
 
         // Пароль неверный
@@ -76,7 +75,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponseDto
                 request.UserIP ?? "Unknown",
                 user.Id
             );
-            throw new DomainException("Invalid email or password.");
+            throw new UnauthorizedException("Invalid email or password.");
         }
 
         // Пользователь заблокирован
@@ -89,15 +88,16 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponseDto
                 user.Id,
                 user.BlockReason ?? "No reason"
             );
-            throw new DomainException("Your account has been blocked. Please contact support.");
+            throw new ForbiddenException("Your account has been blocked. Please contact support.");
         }
 
+        var jwtToken = _jwtService.GenerateToken(user);
         var response = new AuthResponseDto
         {
             Email = request.Email,
             UserName = user.UserName,
-            Token = _jwtService.GenerateToken(user),
-            ExpiresIn = DateTime.UtcNow.AddHours(1),
+            Token = jwtToken.Token,
+            ExpiresIn = jwtToken.ExpiresAt,
             UserId = user.Id,
             IsEmailConfirmed = user.IsEmailConfirmed
         };
@@ -114,7 +114,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponseDto
         try
         {
             var location = await _locationService
-                .GetLocationByIpAsync(request.UserIP, ct);
+                .GetLocationByIpAsync(request.UserIP ?? string.Empty, ct);
             var emailToSend = _emailTemlateService
                 .CreateLoginNotificationEmail(user, DateTime.UtcNow, request.BaseUrl,
                 _deviceInfoService.GetDeviceInfo(_currentRequest.GetUserAgent()),
@@ -124,89 +124,13 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, AuthResponseDto
             await _emailBackgroundService.Enqueue(
                     emailToSend
                 );
-            _logger.LogInformation("Email confirmation sent to {Email}", user.Email);
+            _logger.LogInformation("Login notification queued for {Email}", user.Email);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            _logger.LogError(ex, "Failed to send Email confirmation to {Email}", user.Email);
-            // Не бросаем исключение, чтобы не откатывать транзакцию
-            // Логируем ошибку, но заказ уже отправлен
+            _logger.LogError(ex, "Failed to queue login notification to {Email}", user.Email);
         }
 
         return response;
     }
-
-    //private async Task SendLoginNotificationEmailAsync(
-    //    Domain.Entities.User user,
-    //    LoginCommand request,
-    //    LocationInfo? location,
-    //    DeviceInfoDto deviceInfo,
-    //    CancellationToken ct)
-    //{
-    //    try
-    //    {
-    //        var time = DateTime.UtcNow.ToString("dd.MM.yyyy HH:mm:ss UTC");
-
-    //        var locationStr = location != null
-    //            ? $"{location.City}, {location.Country}"
-    //            : "Не определено";
-
-    //        var emailBody = $@"
-    //            <html>
-    //                <body style='font-family: Arial, sans-serif;'>
-    //                    <h2>🔐 Вход в аккаунт</h2>
-    //                    <p>Здравствуйте, <strong>{user.UserName}</strong>!</p>
-    //                    <p>В ваш аккаунт был выполнен вход.</p>
-                        
-    //                    <table style='border-collapse: collapse; width: 100%; max-width: 500px;'>
-    //                        <tr>
-    //                            <td style='padding: 8px; background: #f5f5f5; font-weight: bold;'>Время:</td>
-    //                            <td style='padding: 8px;'>{time}</td>
-    //                        </tr>
-    //                        <tr>
-    //                            <td style='padding: 8px; background: #f5f5f5; font-weight: bold;'>IP-адрес:</td>
-    //                            <td style='padding: 8px;'>{request.UserIP ?? "Unknown"}</td>
-    //                        </tr>
-    //                        <tr>
-    //                            <td style='padding: 8px; background: #f5f5f5; font-weight: bold;'>Устройство:</td>
-    //                            <td style='padding: 8px;'>{deviceInfo.FullInfo}</td>
-    //                        </tr>
-    //                        <tr>
-    //                            <td style='padding: 8px; background: #f5f5f5; font-weight: bold;'>Тип устройства:</td>
-    //                            <td style='padding: 8px;'>{deviceInfo.DeviceType}</td>
-    //                        </tr>
-    //                        <tr>
-    //                            <td style='padding: 8px; background: #f5f5f5; font-weight: bold;'>Местоположение:</td>
-    //                            <td style='padding: 8px;'>{locationStr}</td>
-    //                        </tr>
-    //                        <tr>
-    //                            <td style='padding: 8px; background: #f5f5f5; font-weight: bold;'>Провайдер:</td>
-    //                            <td style='padding: 8px;'>{location?.Isp ?? "Не определено"}</td>
-    //                        </tr>
-    //                    </table>
-
-    //                    <p style='margin-top: 20px; color: #d32f2f; font-weight: bold;'>
-    //                        ⚠️ Если это были не вы, немедленно смените пароль и свяжитесь с поддержкой.
-    //                    </p>
-    //                    <p style='color: #999; font-size: 12px;'>
-    //                        Это автоматическое сообщение. Пожалуйста, не отвечайте на него.
-    //                    </p>
-    //                </body>
-    //            </html>
-    //        ";
-
-    //        await _emailService.SendEmailAsync(new EmailDto
-    //        {
-    //            To = user.Email,
-    //            Subject = $"🔐 Вход в аккаунт {time}",
-    //            Body = emailBody,
-    //            IsHtml = true
-    //        });
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        _logger.LogWarning(ex, "Failed to send login notification email to {Email}", user.Email);
-    //    }
-    //}
 }
-

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Application.Commands.Review;
 
 public class EditReviewCommandHandler
-    : IRequestHandler<EditReviewCommamd>
+    : IRequestHandler<EditReviewCommand>
 {
     private readonly IReviewRepository _reviewRepository;
     private readonly IUnitOfWork _unitOfWork;
@@ -24,7 +24,7 @@ public class EditReviewCommandHandler
     }
 
     public async Task Handle(
-        EditReviewCommamd command,
+        EditReviewCommand command,
         CancellationToken ct)
     {
         await _unitOfWork.BeginTransactionAsync(ct);
@@ -38,14 +38,14 @@ public class EditReviewCommandHandler
             if (review == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException("Review not found");
+                throw new NotFoundException("Review not found");
             }
 
             // 2. Проверяем владельца
             if (review.UserId != command.UserId)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new UnauthorizedAccessException(
+                throw new ForbiddenException(
                     "You can only edit your own reviews");
             }
 

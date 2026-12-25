@@ -10,5 +10,5 @@ public class GetProductHandler(IProductRepository productRepository)
 {
     public async Task<ProductResponseDto> Handle(GetProductQuery request, CancellationToken ct)
         => await productRepository.GetCatalogProductAsync(request.Id, ct)
-            ?? throw new DomainException($"Product with ID {request.Id} not found");
+            ?? throw new NotFoundException($"Product with ID {request.Id} not found");
 }

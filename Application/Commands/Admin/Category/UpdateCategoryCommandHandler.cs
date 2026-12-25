@@ -25,7 +25,7 @@ public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryComman
     {
         var category = await _categoryRepository.GetByIdAsync(command.CategoryId, ct);
 
-        if (category == null) throw new DomainException("No such category");
+        if (category == null) throw new NotFoundException("No such category");
 
         if (!string.IsNullOrWhiteSpace(command.CategoryName)
             && await _categoryRepository.ExistsByNameAsync(

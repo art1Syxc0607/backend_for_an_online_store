@@ -52,7 +52,7 @@ public class DeliverOrderCommandHandler : IRequestHandler<DeliverOrderCommand>
             if (order == null)
             {
                 _logger.LogWarning("Order not found: OrderId {OrderId}", command.OrderId);
-                throw new DomainException($"Order with ID {command.OrderId} not found");
+                throw new NotFoundException($"Order with ID {command.OrderId} not found");
             }
 
             // 2. Получаем пользователя
@@ -60,7 +60,7 @@ public class DeliverOrderCommandHandler : IRequestHandler<DeliverOrderCommand>
             if (user == null)
             {
                 _logger.LogWarning("User not found: UserId {UserId}", order.UserId);
-                throw new DomainException($"User with ID {order.UserId} not found");
+                throw new NotFoundException($"User with ID {order.UserId} not found");
             }
 
             // 3. Обновляем статус заказа на "Доставлен"

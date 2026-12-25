@@ -30,7 +30,7 @@ public class AgentConversationRepository : IAgentConversationRepository
             Where(c => c.UserId == userId);
         //.ToListAsync();
 
-        return await guestMessages.ApplySortingthis(desc).ToListAsync();
+        return await guestMessages.ApplyConversationSorting(desc).ToListAsync(ct);
     }
 
     public async Task<List<AgentConversationEntity>> GetGuestConversationsByGuestIdAsync(
@@ -42,7 +42,7 @@ public class AgentConversationRepository : IAgentConversationRepository
             //.OrderByDescending(c => c.UpdatedAt)
             //.ToListAsync(ct);GetByConversationIdAsync
 
-        return await guestMessages.ApplySortingthis(desc).ToListAsync();
+        return await guestMessages.ApplyConversationSorting(desc).ToListAsync(ct);
     }
 
     //public async Task<List<AgentConversationEntity>> GetUserConversationsByUserIdAsync(

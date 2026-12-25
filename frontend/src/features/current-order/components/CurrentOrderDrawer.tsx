@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useCurrentOrder } from '../context/CurrentOrderContext'
+import { useCurrentOrder } from '../context/useCurrentOrder'
 import { createOrder } from '@/features/orders/api/orderApi'
 
 export default function CurrentOrderDrawer() {

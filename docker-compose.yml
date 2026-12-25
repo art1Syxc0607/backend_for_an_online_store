@@ -49,6 +49,8 @@ services:
       Demo__Enabled: "${Demo__Enabled:-false}"
       JWT__ISSUER: ${JWT_ISSUER:-MyAuthServer}
       JWT__AUDIENCE: ${JWT_AUDIENCE:-MyAuthClient}
+      Agent__Enabled: "${Agent__Enabled:-true}"
+      Jwt__LifetimeMinutes: "${Jwt__LifetimeMinutes:-60}"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       Smtp__Password: ${SMTP_PASSWORD:-}
       IpInfo__ApiKey: ${IPINFO_API_KEY:-}

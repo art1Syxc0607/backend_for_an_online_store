@@ -92,7 +92,7 @@ public class AdminReviewsController : ControllerBase
         var command = new UpdateReviewResponseCommand
         {
             ReviewId = dto.ReviewId,
-            NewResponse = dto.NewText
+            NewResponse = dto.NewText ?? string.Empty
         };
 
         await _mediator.Send(command, ct);

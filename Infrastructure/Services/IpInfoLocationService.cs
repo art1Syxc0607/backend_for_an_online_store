@@ -109,7 +109,7 @@ public class IpInfoLocationService : ILocationService
                 ip, ex.Message);
             return null;
         }
-        catch (TaskCanceledException ex) when (ct.IsCancellationRequested)
+        catch (TaskCanceledException) when (ct.IsCancellationRequested)
         {
             // Запрос отменён клиентом — нормально
             _logger.LogDebug("Request cancelled for IP {IP}", ip);

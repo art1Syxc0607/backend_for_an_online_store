@@ -52,6 +52,9 @@ public static class RateLimitingExtensions
                     });
             });
 
+            options.AddPolicy(RateLimitPolicies.AgentChat, context =>
+                SlidingWindow(context, RateLimitPolicies.AgentChat, o => o.AgentChat, UserOrIpKey(context)));
+
             options.AddPolicy(RateLimitPolicies.AuthLogin, context =>
                 SlidingWindow(context, RateLimitPolicies.AuthLogin, o => o.Login));
 
@@ -117,6 +120,7 @@ public static class RateLimitingExtensions
 
         var policyOptions = policyName switch
         {
+            RateLimitPolicies.AgentChat => options.AgentChat,
             RateLimitPolicies.AuthLogin => options.Login,
             RateLimitPolicies.AuthRegister => options.Register,
             RateLimitPolicies.AuthRequestReset => options.RequestReset,

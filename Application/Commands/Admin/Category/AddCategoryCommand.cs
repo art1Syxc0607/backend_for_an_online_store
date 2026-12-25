@@ -11,7 +11,7 @@ namespace Application.Commands.Admin.Category;
 
 public class AddCategoryCommand : IRequest<int>, ICacheInvalidatingCommand
 {
-    public string Name { get;  set; }
+    public string Name { get;  set; } = string.Empty;
     public string? Description { get;  set; }
 
     public IReadOnlyList<CacheGroup> GroupsToInvalidate => [CacheGroup.Categories];

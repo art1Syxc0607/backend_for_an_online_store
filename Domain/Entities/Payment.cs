@@ -12,15 +12,15 @@ public class Payment
     public decimal Amount { get; private set; }  
     public PaymentStatus Status { get; private set; }  
     public PaymentMethod Method { get; private set; }
-    public string TransactionId { get; private set; }          // наш внутренний ID
+    public string TransactionId { get; private set; } = string.Empty;          // наш внутренний ID
     public string? ExternalTransactionId { get; private set; } // ID от платежного шлюза
     public DateTime CreatedAt { get; private set; }
     public DateTime? PaidAt { get; private set; }
     public string? ErrorMessage { get; private set; }
 
     // навигационные свойства
-    public Order Order { get; private set; }
-    public User User { get; private set; }
+    public Order Order { get; private set; } = null!;
+    public User User { get; private set; } = null!;
 
     private Payment() { }
 

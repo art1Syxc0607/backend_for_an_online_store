@@ -13,7 +13,7 @@ public class User
     //private List<FavoriteSeller> _favoriteSellers = new();
 
     public int Id { get; set; }
-    public string UserName { get; set; }
+    public string UserName { get; set; } = string.Empty;
     public string Email { get; set; }= string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public UserRole Role { get; private set; } 
@@ -55,7 +55,7 @@ public class User
 
     }
 
-    public void TestsSetUser(int? id = null)
+    internal void TestsSetUser(int? id = null)
     {
         if(id != null) Id = id.Value;
     }

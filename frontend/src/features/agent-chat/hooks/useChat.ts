@@ -2,6 +2,7 @@
 import {
     sendMessage,
     getConversations,
+    getAgentStatus,
     getConversation,
     changeTitle,
     deleteConversation,
@@ -15,6 +16,18 @@ interface SendMessageVariables {
     chatKey: string
     sessionId?: string
     message: ChatMessageDto
+}
+
+export function useAgentStatus() {
+    return useQuery({ queryKey: ['agent', 'status'], queryFn: getAgentStatus, retry: false })
+}
+
+export function useBusySessions() {
+    const sessions = useMutationState({
+        filters: { mutationKey: ['agent'], status: 'pending' },
+        select: ({ state }) => (state.variables as { sessionId?: string })?.sessionId,
+    })
+    return new Set(sessions)
 }
 
 export function useConversations() {
@@ -60,15 +73,18 @@ export function useChatActions() {
     })
 
     const renameMutation = useMutation({
+        mutationKey: ['agent', 'rename'],
         mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) =>
             changeTitle(sessionId, title),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY.queryKey })
+        onSuccess: (_, { sessionId }) => {
+            void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY.queryKey })
+            void queryClient.invalidateQueries({ queryKey: ['agent', 'conversation', sessionId] })
         },
     })
 
     const deleteMutation = useMutation({
-        mutationFn: (sessionId: string) => deleteConversation(sessionId),
+        mutationKey: ['agent', 'delete'],
+        mutationFn: ({ sessionId }: { sessionId: string }) => deleteConversation(sessionId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY.queryKey })
         },
@@ -80,7 +96,7 @@ export function useChatActions() {
         renameConversation: renameMutation.mutateAsync,
         isRenaming: renameMutation.isPending,
 
-        deleteConversation: deleteMutation.mutateAsync,
+        deleteConversation: (sessionId: string) => deleteMutation.mutateAsync({ sessionId }),
         isDeleting: deleteMutation.isPending,
     }
 }

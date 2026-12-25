@@ -27,30 +27,6 @@ public class JwtServiceTests
         _jwtService = new JwtService(options);
     }
 
-    //[Fact]
-    //public void GenerateToken_ShouldReturnValidToken()
-    //{
-    //    // Arrange
-    //    var user = new User("test@mail.com", "hash", "John");
-    //    user.TestsSetUser(1);
-
-    //    // Act
-    //    var token = _jwtService.GenerateToken(user);
-
-    //    // Assert
-    //    token.Should().NotBeNullOrEmpty();
-
-    //    var handler = new JwtSecurityTokenHandler();
-    //    var jsonToken = handler.ReadJwtToken(token);
-
-    //    jsonToken.Should().NotBeNull();
-
-    //    // ✅ Используем JwtRegisteredClaimNames (они совпадают с тем, что добавляет JwtService)
-    //    jsonToken.Claims.Should().Contain(c => c.Type == JwtRegisteredClaimNames.Email);
-    //    jsonToken.Claims.Should().Contain(c => c.Type == JwtRegisteredClaimNames.Name);
-    //    jsonToken.Claims.Should().Contain(c => c.Type == "userId");
-    //}
-
     [Fact]
     public void GenerateToken_WithValidUser_ShouldContainUserIdClaim()
     {
@@ -59,12 +35,14 @@ public class JwtServiceTests
         user.TestsSetUser(2);
 
         // Act
-        var token = _jwtService.GenerateToken(user);
+        var (token, expiresAt) = _jwtService.GenerateToken(user);
 
         // Assert
         var handler = new JwtSecurityTokenHandler();
         var jsonToken = handler.ReadJwtToken(token);
 
+        jsonToken.ValidTo.Should().Be(expiresAt);
+        expiresAt.Should().BeCloseTo(DateTime.UtcNow.AddHours(1), TimeSpan.FromSeconds(5));
         var userIdClaim = jsonToken.Claims.FirstOrDefault(c => c.Type == "userId");
         userIdClaim.Should().NotBeNull();
         userIdClaim!.Value.Should().Be(user.Id.ToString());

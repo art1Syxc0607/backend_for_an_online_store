@@ -72,9 +72,9 @@ public class ReviewController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<int>> LeaveComment([FromForm] AddReviewDto dto, CancellationToken ct)
     {
-        var validationError = FileUploadValidation.Validate(dto.Files);
+        var validationError = await FileUploadValidation.ValidateAsync(dto.Files, ct);
         if (validationError != null)
-            return BadRequest(validationError);
+            throw new Domain.Exceptions.DomainException(validationError, "INVALID_UPLOAD");
 
 
         var command = new AddReviewCommand
@@ -87,7 +87,7 @@ public class ReviewController : ControllerBase
             {
                 Stream = f.OpenReadStream(),
                 FileName = f.FileName,
-                ContentType = f.ContentType,
+                ContentType = f.ContentType.ToLowerInvariant(),
                 Length = f.Length,
             }).ToList(),
         };
@@ -99,7 +99,7 @@ public class ReviewController : ControllerBase
     [HttpPut()]
     public async Task<IActionResult> EditReview([FromBody] EditReviewDto dto, CancellationToken ct)
     {
-        var command = new EditReviewCommamd
+        var command = new EditReviewCommand
         {
             UserId = GetCurrentUserId(),
             ReviewId = dto.ReviewId,
@@ -121,9 +121,9 @@ public class ReviewController : ControllerBase
     [FromForm] List<IFormFile> files,
         CancellationToken ct)
     {
-        var validationError = FileUploadValidation.Validate(files, required: true);
+        var validationError = await FileUploadValidation.ValidateAsync(files, ct, required: true);
         if (validationError != null)
-            return BadRequest(validationError);
+            throw new Domain.Exceptions.DomainException(validationError, "INVALID_UPLOAD");
 
         var command = new UploadReviewFilesCommand
         {
@@ -133,7 +133,7 @@ public class ReviewController : ControllerBase
             {
                 Stream = f.OpenReadStream(),
                 FileName = f.FileName,
-                ContentType = f.ContentType,
+                ContentType = f.ContentType.ToLowerInvariant(),
                 Length = f.Length
             }).ToList()
         };

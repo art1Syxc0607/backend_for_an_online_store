@@ -1,7 +1,4 @@
-﻿using Application.Interfaces;
-using UAParser;
-
-namespace Infrastructure.Services;
+﻿namespace Application.Interfaces;
 
 public interface IDeviceInfoService
 {

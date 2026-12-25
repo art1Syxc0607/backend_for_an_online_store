@@ -23,19 +23,34 @@ public class DemoteFromAdminHandler : IRequestHandler<DemoteFromAdminCommand>
 
     public async Task Handle(DemoteFromAdminCommand request, CancellationToken ct)
     {
-        var user = await _userRepository.GetByIdAsync(request.UserId, ct);
-        if (user == null)
-            throw new DomainException("User not found");
+        await _unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            await _userRepository.LockRoleChangesAsync(ct);
+            var user = await _userRepository.GetByIdAsync(request.UserId, ct);
+            if (user == null)
+                throw new NotFoundException("User not found");
 
-        if (user.Id == request.AdminId)
-            throw new DomainException("Cannot demote yourself");
+            var admin = await _userRepository.GetByIdAsync(request.AdminId, ct);
+            if (admin?.Role != UserRole.Admin || !admin.IsActive)
+                throw new ForbiddenException("An active administrator is required");
 
-        // ✅ Проверяем, не последний ли это админ
-        var adminCount = await _userRepository.CountAdminsAsync(ct);
-        if (user.Role == UserRole.Admin && adminCount <= 1)
-            throw new DomainException("Cannot demote the last admin");
+            if (user.Id == request.AdminId)
+                throw new DomainException("Cannot demote yourself");
 
-        user.DemoteFromAdmin();
-        await _unitOfWork.SaveChangesAsync(ct);
+            // ✅ Проверяем, не последний ли это админ
+            var adminCount = await _userRepository.CountAdminsAsync(ct);
+            if (user.Role == UserRole.Admin && adminCount <= 1)
+                throw new DomainException("Cannot demote the last admin");
+
+            user.DemoteFromAdmin();
+            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.CommitTransactionAsync(ct);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

@@ -13,7 +13,7 @@ public class SendOrderConfirmationCommand : IRequest
 {
     //public int OrderId { get; init; } // before
     [Required]
-    public Domain.Entities.Order Order { get; set; }
+    public required Domain.Entities.Order Order { get; set; }
     [Required]
-    public Domain.Entities.User User { get; set; }
+    public required Domain.Entities.User User { get; set; }
 }

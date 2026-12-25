@@ -45,8 +45,18 @@ public class LocalFileStorageService : IFileStorageService
 
         // 3. Сохраняем файл
         var filePath = Path.Combine(targetFolder, uniqueName);
-        using var fileStreamOutput = new FileStream(filePath, FileMode.Create);
-        await fileStream.CopyToAsync(fileStreamOutput, ct);
+        var output = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            await using (output)
+                await fileStream.CopyToAsync(output, ct);
+        }
+        catch
+        {
+            try { File.Delete(filePath); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to clean up incomplete upload {Path}", filePath); }
+            throw;
+        }
 
         // 4. Возвращаем относительный URL.
         // Хост и схема не должны попадать в БД: за прокси/в Docker они
@@ -89,6 +99,10 @@ public class LocalFileStorageService : IFileStorageService
             return Task.CompletedTask;
 
         var fullPath = Path.Combine(_environment.WebRootPath, relativePath.Replace('/', Path.DirectorySeparatorChar));
+
+        var relative = Path.GetRelativePath(_environment.WebRootPath, fullPath);
+        if (Path.IsPathRooted(relative) || relative.StartsWith("..", StringComparison.Ordinal))
+            return Task.CompletedTask;
 
         if (File.Exists(fullPath))
         {

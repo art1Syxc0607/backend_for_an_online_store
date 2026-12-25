@@ -28,10 +28,9 @@ public class UpdateCartItemQuantityHandler : IRequestHandler<UpdateCartItemQuant
 
         try
         {
-            var cart = await _cartRepository.GetCartForUpdateAsync(request.UserId, ct);
+            var cart = await _cartRepository.GetCartForModificationAsync(request.UserId, ct);
             if (cart == null)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
                 throw new NotFoundException("Cart not found");
             }
 
@@ -41,20 +40,7 @@ public class UpdateCartItemQuantityHandler : IRequestHandler<UpdateCartItemQuant
             }
             else
             {
-                var item = cart.Items.FirstOrDefault(i => i.ProductId == request.ProductId);
-                if (item == null)
-                {
-                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                    throw new NotFoundException("Item not found in cart");
-                }
-
-                // зачем в корзине это делать?
-                // Проверяем наличие на складе (через Product)
-                //var product = await _productRepository.GetByIdAsync(request.ProductId, ct);
-                //if (product.StockQuantity < request.NewQuantity)
-                //    throw new DomainException($"Not enough stock. Available: {product.StockQuantity}");
-
-                item.SetQuantity(request.NewQuantity);
+                cart.SetQuantity(request.ProductId, request.NewQuantity);
             }
 
             await _unitOfWork.SaveChangesAsync(ct);

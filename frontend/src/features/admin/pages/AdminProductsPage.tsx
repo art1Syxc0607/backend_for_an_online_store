@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-    addProduct, updateProduct, deleteProduct,
+    addProduct, updateProduct, productChanges, deleteProduct,
     getAdminProducts, uploadProductFiles, deleteProductFiles,
 } from '../api/adminProductsApi'
 import type {
@@ -335,7 +335,7 @@ export default function AdminProductsPage() {
                     product={editingProduct}
                     onSubmit={async (data, media) => {
                         if (editingProduct) {
-                            await updateProduct({ id: editingProduct.id, ...data })
+                            await updateProduct(productChanges(editingProduct, data))
                             if (media.removedUrls.length)
                                 await deleteProductFiles(editingProduct.id, media.removedUrls)
                             if (media.newFiles.length)

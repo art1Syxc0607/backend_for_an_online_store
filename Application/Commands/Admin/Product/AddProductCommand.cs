@@ -7,12 +7,12 @@ namespace Application.Commands.Admin.Product;
 
 public class AddProductCommand : IRequest<int>, ICacheInvalidatingCommand
 {
-    public string Name { get; init; }
+    public string Name { get; init; } = string.Empty;
     public decimal Price { get; init; }
     public decimal PurchasePrice { get; init; }
     public int StockQuantity { get; init; }
     public int? CategoryId { get; init; }
-    public string Description { get; init; }
+    public string Description { get; init; } = string.Empty;
 
     /// <summary>
     /// Артикул — бизнес-ключ товара. Необязателен при создании, но если задан,

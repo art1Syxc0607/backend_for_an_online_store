@@ -20,10 +20,10 @@ public class CheckoutCommandHandler : IRequestHandler<CheckoutCommand, int> // I
     private readonly IUserRepository _userRepository;
     private readonly IOrderRepository _orderRepository;
     private readonly IProductRepository _productRepository;
-    private readonly IEmailTemplateService _emailTamplate;
+    private readonly IEmailTemplateService _emailTemplate;
     private readonly IEmailBackgroundService _emailBackgroundService;
     private readonly ILogger<CheckoutCommandHandler> _logger;
-    private readonly IUnitOfWork _unitOf;
+    private readonly IUnitOfWork _unitOfWork;
 
     public CheckoutCommandHandler(ICartRepository cartRepository, IUserRepository userRepository,
         IUnitOfWork unitOf, IOrderRepository orderRepository, IProductRepository productRepository,
@@ -34,22 +34,22 @@ public class CheckoutCommandHandler : IRequestHandler<CheckoutCommand, int> // I
         _userRepository = userRepository;
         _orderRepository = orderRepository;
         _productRepository = productRepository;
-        _emailTamplate = emailTemplateService;
+        _emailTemplate = emailTemplateService;
         _emailBackgroundService = emailBackgroundService;
         _logger = logger;
-        _unitOf = unitOf;
+        _unitOfWork = unitOf;
     }
 
     public async Task<int> Handle(CheckoutCommand command, CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(command.UserId, ct);
         if (user == null)
-            throw new DomainException("User not found");
+            throw new NotFoundException("User not found");
 
         // Проверка подтверждения email
         user.EnsureEmailConfirmed();
 
-        await _unitOf.BeginTransactionAsync(ct);
+        await _unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
@@ -57,7 +57,7 @@ public class CheckoutCommandHandler : IRequestHandler<CheckoutCommand, int> // I
             // will wait here and then see an already cleared cart.
             var cart = await _cartRepository.GetByUserIdForCheckoutAsync(command.UserId, ct);
             if (cart == null)
-                throw new DomainException("Cart not found");
+                throw new NotFoundException("Cart not found");
 
             if (!cart.Items.Any())
                 throw new DomainException("Cannot checkout an empty cart");
@@ -74,7 +74,7 @@ public class CheckoutCommandHandler : IRequestHandler<CheckoutCommand, int> // I
                 ct);
 
             if (products.Count != quantities.Count)
-                throw new DomainException("Some products not found");
+                throw new NotFoundException("Some products not found");
 
             var productById = products.ToDictionary(p => p.Id);
 
@@ -91,13 +91,13 @@ public class CheckoutCommandHandler : IRequestHandler<CheckoutCommand, int> // I
             cart.Clear();
 
             await _orderRepository.CreateOrder(order, ct);
-            await _unitOf.SaveChangesAsync(ct);
-            await _unitOf.CommitTransactionAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.CommitTransactionAsync(ct);
 
             // ✅ Отправляем email только после успешного COMMIT
             try
             {
-                var email = _emailTamplate.CreateCheckoutEmail(
+                var email = _emailTemplate.CreateCheckoutEmail(
                     order,
                     user,
                     command.BaseUrl);
@@ -119,7 +119,7 @@ public class CheckoutCommandHandler : IRequestHandler<CheckoutCommand, int> // I
         }
         catch
         {
-            await _unitOf.RollbackTransactionAsync(CancellationToken.None);
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
             throw;
         }
     }

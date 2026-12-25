@@ -18,24 +18,28 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     internal const string AdminPassword = "TestStoreAdmin123!";
     private const string TestJwtKey = "integration-test-jwt-signing-key-32+chars";
 
-    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("webstore_test")
         .WithUsername("test_user")
         .WithPassword("test_password")
         .WithCleanUp(true)
         .Build();
 
+    private readonly DirectoryInfo _uploads = Directory.CreateTempSubdirectory("store-uploads-");
+
     public string ConnectionString => _dbContainer.GetConnectionString();
 
     public CustomWebApplicationFactory()
     {
         Environment.SetEnvironmentVariable("JWT__KEY", TestJwtKey);
+        Environment.SetEnvironmentVariable("DB_PASSWORD", "test_password");
+        Environment.SetEnvironmentVariable("GROQ_API_KEY", null);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseWebRoot(_uploads.FullName);
 
         // Rate limiting по умолчанию выключен: счётчики живут в памяти процесса
         // и не сбрасываются Respawn между тестами, поэтому лимиты ломали бы прогон.
@@ -45,6 +49,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ADMIN_PASSWORD"] = AdminPassword,
+                ["Agent:Enabled"] = "false",
+                ["IpInfo:Enabled"] = "false",
+                ["Smtp:Host"] = "127.0.0.1",
+                ["Smtp:Port"] = "1",
                 ["Demo:Enabled"] = "false",
                 ["RateLimiting:Enabled"] = "false",
                 // Тесты проверяют редирект после подтверждения email.
@@ -93,6 +101,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
     public new async Task DisposeAsync()
     {
+        await base.DisposeAsync();
+        _uploads.Delete(recursive: true);
         await _dbContainer.StopAsync();
         await _dbContainer.DisposeAsync();
     }

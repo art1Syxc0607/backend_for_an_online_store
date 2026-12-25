@@ -46,22 +46,31 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordCommand, Unit
             return Unit.Value;
         }
 
-        // ✅ Rate limiting: не чаще 1 раза в 60 секунд
-        var recentCode = await _resetRepository.GetLatestByUserIdAsync(user.Id, ct);
-        if (recentCode != null && recentCode.CreatedAt > DateTime.UtcNow.AddSeconds(-60))
+        string code;
+        await _unitOfWork.BeginTransactionAsync(ct);
+        try
         {
-            _logger.LogWarning("Rate limit: too many reset requests for user {UserId}", user.Id);
-            throw new DomainException("Please wait before requesting a new code");
+            await _userRepository.LockPasswordResetAsync(user.Id, ct);
+            var recent = await _resetRepository.GetLatestByUserIdAsync(user.Id, ct);
+            if (recent != null && recent.CreatedAt > DateTime.UtcNow.AddSeconds(-60))
+            {
+                // Keep the response identical for known and unknown addresses.
+                await _unitOfWork.CommitTransactionAsync(ct);
+                return Unit.Value;
+            }
+
+            await _resetRepository.InvalidateUnusedAsync(user.Id, ct);
+            code = _resetService.GenerateCode();
+            var resetCode = new PasswordResetCode(user.Id, _resetService.HashCode(code), command.IpAddress);
+            await _resetRepository.AddAsync(resetCode, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.CommitTransactionAsync(ct);
         }
-
-        // Генерируем и хешируем код
-        var code = _resetService.GenerateCode();
-        var codeHash = _resetService.HashCode(code);
-
-        // Сохраняем в БД
-        var resetCode = new PasswordResetCode(user.Id, codeHash, command.IpAddress);
-        await _resetRepository.AddAsync(resetCode, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            throw;
+        }
 
         // Отправляем email уведомление
         try
@@ -73,8 +82,6 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordCommand, Unit
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send reset email code to {Email}", user.Email);
-            // Не бросаем исключение, чтобы не откатывать транзакцию
-            // Логируем ошибку, но заказ уже отправлен
         }
 
         return Unit.Value;

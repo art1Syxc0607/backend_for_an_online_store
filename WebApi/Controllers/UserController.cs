@@ -96,29 +96,12 @@ public class UserController : ControllerBase
     [HttpGet("resend-confirmation-email")]
     public async Task<IActionResult> ResendConfirmEmail(CancellationToken ct)
     {
-        try
+        await _mediator.Send(new ResendConfirmationCommand
         {
-            var command = new ResendConfirmationCommand
-            {
-                Email = GetCurrentUserEmail(),
-                BaseUrl = $"{Request.Scheme}://{Request.Host}"
-            };
-
-            await _mediator.Send(command, ct);
-            return NoContent();
-        }
-        catch (DomainException ex) when (ex.Message.Contains("already confirmed"))
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-        catch (DomainException ex) when (ex.Message.Contains("wait 5 minutes"))
-        {
-            return StatusCode(429, new { error = ex.Message }); // 429 Too Many Requests
-        }
-        catch (NotFoundException)
-        {
-            return NotFound(new { error = "User not found" });
-        }
+            Email = GetCurrentUserEmail(),
+            BaseUrl = $"{Request.Scheme}://{Request.Host}"
+        }, ct);
+        return NoContent();
     }
 
     [EnableRateLimiting(RateLimitPolicies.AuthLogin)]
@@ -225,7 +208,7 @@ public class UserController : ControllerBase
             ?? User.FindFirst(JwtRegisteredClaimNames.Email);
 
         if (claim == null)
-            throw new UnauthorizedAccessException("Email claim not found in token");
+            throw new Domain.Exceptions.UnauthorizedException("Email claim not found in token");
 
         return claim.Value;
     }

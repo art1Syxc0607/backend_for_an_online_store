@@ -64,11 +64,11 @@ export default function FavoritesPage() {
                     >
                         <div className="aspect-square bg-gray-100 relative">
                             <img
-                                src={favorite.productImageUrl ?? 'https://via.placeholder.com/300'}
+                                src={favorite.productImageUrl ?? '/product-placeholder.svg'}
                                 alt={favorite.productName ?? 'Товар'}
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
-                                    e.currentTarget.src = 'https://via.placeholder.com/300'
+                                    if (!e.currentTarget.src.endsWith('/product-placeholder.svg')) e.currentTarget.src = '/product-placeholder.svg'
                                 }}
                             />
                             <button

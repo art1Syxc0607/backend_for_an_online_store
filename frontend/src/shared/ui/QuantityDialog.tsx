@@ -2,6 +2,8 @@
 
 interface Props {
     isOpen: boolean
+    pending?: boolean
+    error?: string | null
     productName: string
     maxQuantity: number
     onConfirm: (quantity: number) => void
@@ -10,6 +12,8 @@ interface Props {
 
 export default function QuantityDialog({
     isOpen,
+    pending = false,
+    error,
     productName,
     maxQuantity,
     onConfirm,
@@ -24,7 +28,7 @@ export default function QuantityDialog({
     if (!isOpen) return null
 
     const handleConfirm = () => {
-        if (quantity >= 1 && quantity <= maxQuantity) {
+        if (!pending && quantity >= 1 && quantity <= maxQuantity) {
             onConfirm(quantity)
         }
     }
@@ -82,6 +86,7 @@ export default function QuantityDialog({
                 </div>
 
                 {/* Кнопки */}
+                {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
                 <div className="flex gap-2">
                     <button
                         onClick={onCancel}
@@ -90,6 +95,7 @@ export default function QuantityDialog({
                         Отмена
                     </button>
                     <button
+                        disabled={pending}
                         onClick={handleConfirm}
                         className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
                     >

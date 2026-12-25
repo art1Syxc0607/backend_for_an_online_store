@@ -3,7 +3,7 @@ using FluentValidation;
 
 namespace Application.Validators.Review;
 
-public class EditReviewCommandValidator : AbstractValidator<EditReviewCommamd>
+public class EditReviewCommandValidator : AbstractValidator<EditReviewCommand>
 {
     public EditReviewCommandValidator()
     {

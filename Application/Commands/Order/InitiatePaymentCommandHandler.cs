@@ -64,10 +64,10 @@ public class InitiatePaymentHandler : IRequestHandler<InitiatePaymentCommand, Pa
         // 1. Проверяем заказ
         var order = await _orderRepository.GetOrder(command.OrderId, ct);
         if (order == null)
-            throw new DomainException("Order not found");
+            throw new NotFoundException("Order not found");
 
         if (order.UserId != command.UserId)
-            throw new UnauthorizedAccessException("This order doesn't belong to you");
+            throw new ForbiddenException("This order doesn't belong to you");
 
         if (order.Status != OrderStatus.Pending)
             throw new DomainException(
@@ -95,7 +95,7 @@ public class InitiatePaymentHandler : IRequestHandler<InitiatePaymentCommand, Pa
         // 3. Получаем пользователя для отправки email
         var user = await _userRepository.GetByIdAsync(command.UserId, ct);
         if (user == null)
-            throw new DomainException("User not found");
+            throw new NotFoundException("User not found");
 
         // 4. Инициируем оплату через внешний сервис (вне транзакции и блокировок)
         var result = await _paymentService.InitiatePaymentAsync(command.OrderId, order.TotalAmount, command.Method, ct);
@@ -138,10 +138,10 @@ public class InitiatePaymentHandler : IRequestHandler<InitiatePaymentCommand, Pa
         {
             var lockedOrder = await _orderRepository.GetOrderForUpdateAsync(order.Id, ct);
             if (lockedOrder == null)
-                throw new DomainException("Order not found");
+                throw new NotFoundException("Order not found");
 
             if (lockedOrder.UserId != command.UserId)
-                throw new UnauthorizedAccessException("This order doesn't belong to you");
+                throw new ForbiddenException("This order doesn't belong to you");
 
             if (lockedOrder.Status != OrderStatus.Pending)
                 throw new DomainException(

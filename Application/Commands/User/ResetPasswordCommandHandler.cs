@@ -66,11 +66,12 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
 
         try
         {
+            await _userRepository.LockPasswordResetAsync(user.Id, ct);
             // Блокируем код: второй из двух параллельных запросов дождётся
             // коммита первого и увидит UsedAt != null — код одноразовый.
-            var resetCode = await _resetRepository.GetLatestActiveForUpdateAsync(user.Id, ct);
+            var resetCode = await _resetRepository.GetLatestForUpdateAsync(user.Id, ct);
 
-            if (resetCode == null || !resetCode.IsValid)
+            if (resetCode == null || resetCode.Id != latest.Id || !resetCode.IsValid)
                 throw new DomainException("Invalid or expired reset code");
 
             if (!_resetService.VerifyCode(command.Code, resetCode.CodeHash))
@@ -94,9 +95,6 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
             user.ChangePassword(newPasswordHash);
 
             resetCode.MarkAsUsed();
-
-            // ✅ Инвалидируем все refresh tokens (если есть)
-            // await _tokenRepository.RevokeAllUserTokensAsync(user.Id, ct);
 
             await _unitOfWork.SaveChangesAsync(ct);
             await _unitOfWork.CommitTransactionAsync(ct);

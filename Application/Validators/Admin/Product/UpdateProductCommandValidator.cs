@@ -42,10 +42,6 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .GreaterThanOrEqualTo(0).WithMessage("Stock quantity cannot be negative")
             .When(x => x.StockQuantity.HasValue);
 
-        RuleFor(x => x.ReservedQuantity)
-            .GreaterThanOrEqualTo(0).WithMessage("Reserved quantity cannot be negative")
-            .When(x => x.ReservedQuantity.HasValue);
-
         RuleFor(x => x.Sku)
             .MaximumLength(MaxSkuLength)
                 .WithMessage($"SKU cannot exceed {MaxSkuLength} characters")

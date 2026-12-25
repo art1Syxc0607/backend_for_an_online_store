@@ -10,8 +10,8 @@ namespace Application.DTOs.Error;
 public class ErrorResponseDto
 {
     public bool Success { get; set; } = false;
-    public string Error { get; set; }
-    public string ErrorCode { get; set; }
+    public string Error { get; set; } = string.Empty;
+    public string ErrorCode { get; set; } = string.Empty;
     public int StatusCode { get; set; }
     public DateTime Timestamp { get; set; }
     public string? Path { get; set; }
@@ -21,6 +21,6 @@ public class ErrorResponseDto
 
 public class ValidationError
 {
-    public string Field { get; set; }
-    public string Message { get; set; }
+    public string Field { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
 }

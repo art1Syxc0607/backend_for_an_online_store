@@ -42,7 +42,7 @@ public class DeleteProductCommandHandler : IRequestHandler<DeleteProductCommand>
             if (product == null)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                throw new DomainException("No such product");
+                throw new NotFoundException("No such product");
             }
 
             _logger.LogWarning(

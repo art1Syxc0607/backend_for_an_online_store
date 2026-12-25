@@ -18,7 +18,7 @@ public class GetProfileHandler : IRequestHandler<GetProfileQuery, UserProfileDto
         CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(query.UserId, ct)
-            ?? throw new DomainException("User not found");
+            ?? throw new NotFoundException("User not found");
 
         return new UserProfileDto
         {

@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useCart } from '@/features/cart/hooks/useCart'
-import { useCartDrawer } from '@/features/cart/context/CartContext'
-import { useCurrentOrder } from '@/features/current-order/context/CurrentOrderContext'
+import { useCartDrawer } from '@/features/cart/context/useCartDrawer'
+import { useCurrentOrder } from '@/features/current-order/context/useCurrentOrder'
 
 export default function Navbar() {
     const { isAuthenticated, user } = useAuth()

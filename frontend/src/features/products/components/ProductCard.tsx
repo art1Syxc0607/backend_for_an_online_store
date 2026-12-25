@@ -13,7 +13,7 @@ interface Props {
 
 export default function ProductCard({ product }: Props) {
     const productId = 'id' in product ? product.id : product.productId
-    const mainImage = product.imageUrls?.[0] || 'https://via.placeholder.com/300'
+    const mainImage = product.imageUrls?.[0] || '/product-placeholder.svg'
 
     const averageRating = product.averageRating
     const reviewCount = 'id' in product ? product.countOfReviews : product.reviewCount
@@ -31,7 +31,7 @@ export default function ProductCard({ product }: Props) {
                         alt={product.name}
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/300'
+                            if (!e.currentTarget.src.endsWith('/product-placeholder.svg')) e.currentTarget.src = '/product-placeholder.svg'
                         }}
                     />
                     {product.imageUrls?.length > 1 && (

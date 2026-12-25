@@ -12,8 +12,8 @@ namespace Application.DTOs.Admin.User;
 public class UserAdminDto
 {
     public int Id { get; init; }
-    public string Email { get; init; }
-    public string UserName { get; init; }
+    public string Email { get; init; } = string.Empty;
+    public string UserName { get; init; } = string.Empty;
     public UserRole Role { get; init; }
     public bool IsEmailConfirmed { get; init; }
     public bool IsActive { get; init; }

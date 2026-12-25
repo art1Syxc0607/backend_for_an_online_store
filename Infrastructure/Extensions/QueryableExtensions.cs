@@ -113,7 +113,7 @@ public static class QueryableExtensions
 
     }
 
-    public static IQueryable<AgentConversationEntity> ApplySortingthis(
+    public static IQueryable<AgentConversationEntity> ApplyConversationSorting(
     this IQueryable<AgentConversationEntity> query,
     bool descending = true)
     {

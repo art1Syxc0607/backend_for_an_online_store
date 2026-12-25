@@ -1,5 +1,5 @@
 ﻿import { useState, useRef, useEffect } from 'react'
-import { useChatActions } from '../hooks/useChat'
+import { useChatActions, usePendingChatMessage } from '../hooks/useChat'
 import type { ConversationDto } from '../api/agentApi'   // ✅ import type
 
 interface Props {
@@ -15,6 +15,7 @@ export default function ConversationItemMenu({
 }: Props) {
     const { renameConversation, deleteConversation, isRenaming, isDeleting } =
         useChatActions()
+    const sending = !!usePendingChatMessage(conversation.sessionId)
     const [mode, setMode] = useState<'menu' | 'rename' | 'delete'>('menu')
     const [newTitle, setNewTitle] = useState(conversation.title ?? '')
     const menuRef = useRef<HTMLDivElement>(null)
@@ -31,6 +32,7 @@ export default function ConversationItemMenu({
     }, [onClose])
 
     const handleRename = async () => {
+        if (sending || isRenaming) return
         if (!newTitle.trim() || newTitle === conversation.title) {
             onClose()
             return
@@ -47,6 +49,7 @@ export default function ConversationItemMenu({
     }
 
     const handleDelete = async () => {
+        if (sending || isDeleting) return
         try {
             await deleteConversation(conversation.sessionId)
             onDeleted()
@@ -111,7 +114,7 @@ export default function ConversationItemMenu({
                 <div className="flex gap-1 mt-2">
                     <button
                         onClick={handleRename}
-                        disabled={isRenaming}
+                        disabled={isRenaming || sending}
                         className="flex-1 px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600 disabled:opacity-50"
                     >
                         {isRenaming ? '...' : 'OK'}
@@ -139,7 +142,7 @@ export default function ConversationItemMenu({
             <div className="flex gap-2">
                 <button
                     onClick={handleDelete}
-                    disabled={isDeleting}
+                    disabled={isDeleting || sending}
                     className="flex-1 px-3 py-1.5 bg-red-500 text-white rounded text-sm hover:bg-red-600 disabled:opacity-50"
                 >
                     {isDeleting ? '...' : 'Удалить'}

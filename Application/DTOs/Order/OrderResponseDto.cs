@@ -17,7 +17,7 @@ public record OrderResponseDto
     public int UserId { get; init; }
     //public string ProductName { get; init; }
     public decimal TotalAmount { get; init; }
-    public string ShippingAddress { get; init; }
+    public string ShippingAddress { get; init; } = string.Empty;
     public OrderStatus Status { get; init; }
     public DateTime CreatedAt { get; init; }
 

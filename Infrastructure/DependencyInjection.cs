@@ -44,9 +44,6 @@ public static class DependencyInjection
     "Password not found. Set DB_PASSWORD environment variable.");
         }
 
-        //services.AddDbContext<AppDbContext>(options => // SQLite
-        //    options.UseSqlite(configuration.GetConnectionString("DefaultConnection")));
-
         services.AddDbContext<AppDbContext>(options => // PostgreSQL
         options.UseNpgsql(connectionString,
             b => b.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
@@ -55,12 +52,11 @@ public static class DependencyInjection
         // appsettings.json, user-secrets). JwtOptions.Load validates the key at startup.
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
 
-        // for current reauest
+        // Current request
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentRequestService, CurrentRequestService>();
 
         
-        services.AddScoped<ILocationService, IpInfoLocationService>();
         services.AddScoped<IDeviceInfoService, DeviceInfoService>();
 
         services.AddScoped<ICartRepository, CartRepository>();
@@ -68,7 +64,6 @@ public static class DependencyInjection
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
-        services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
@@ -82,7 +77,7 @@ public static class DependencyInjection
         //service
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
-        // cash
+        // Cache
         services.AddSingleton<ICacheService, MemoryCacheService>();
 
         // EmailToken generator
@@ -153,48 +148,31 @@ public static class DependencyInjection
             configuration.GetSection(ExpiredOrdersOptions.SectionName));
 
 
-        // AI, Agent
-        // 1. Регистрируем IChatClient (один раз, как Singleton)
-        services.AddSingleton<IChatClient>(sp =>
+        var groqApiKey = configuration["GROQ_API_KEY"];
+        if (configuration.GetValue("Agent:Enabled", true) && !string.IsNullOrWhiteSpace(groqApiKey))
         {
-            var groqApiKey = configuration["GROQ_API_KEY"];
-            if (string.IsNullOrWhiteSpace(groqApiKey))
-                throw new InvalidOperationException("Set GROQ_API_KEY to enable the AI assistant.");
-
-            return new OpenAIClient(
+            services.AddSingleton<IChatClient>(_ => new OpenAIClient(
                 new ApiKeyCredential(groqApiKey),
-                new OpenAIClientOptions
-                {
-                    Endpoint = new Uri("https://api.groq.com/openai/v1") // ← Адрес API Groq
-                })
+                new OpenAIClientOptions { Endpoint = new Uri("https://api.groq.com/openai/v1") })
                 .GetChatClient("openai/gpt-oss-120b")
-                .AsIChatClient();
-        });
+                .AsIChatClient());
 
-        // ✅ ShopTools — Singleton (безопасно!)
-        services.AddSingleton<ShopTools>();
+            services.AddSingleton<ShopTools>();
+            services.AddSingleton<AIAgent>(sp =>
+            {
+                var tools = sp.GetRequiredService<ShopTools>();
+                return sp.GetRequiredService<IChatClient>().AsAIAgent(
+                    instructions: "Ты — полезный ассистент в интернет-магазине.",
+                    tools: [
+                        AIFunctionFactory.Create(tools.GetAllProductsAsync),
+                        AIFunctionFactory.Create(tools.SearchProductsAsync),
+                        AIFunctionFactory.Create(tools.GetProductByIdAsync),
+                        AIFunctionFactory.Create(tools.GetCategoriesAsync)
+                    ]);
+            });
+        }
 
-        //services.AddSingleton<AgentSessionStore, MyAgentSessionStore>();
-
-        // 3. Регистрируем AIAgent (как Singleton — это шаблон)
-        services.AddSingleton<AIAgent>(sp =>
-        {
-            var chatClient = sp.GetRequiredService<IChatClient>();
-            var shopTools = sp.GetRequiredService<ShopTools>(); // ← Получаем экземпляр
-
-            // Правильно: создавать инструменты внутри агента через фабрику, 
-            // либо использовать IServiceScopeFactory
-            return chatClient.AsAIAgent(
-                instructions: "Ты — полезный ассистент в интернет магазине.",
-                tools: [
-                    AIFunctionFactory.Create(shopTools.GetAllProductsAsync),
-                    AIFunctionFactory.Create(shopTools.SearchProductsAsync),
-                    AIFunctionFactory.Create(shopTools.GetProductByIdAsync),
-                    AIFunctionFactory.Create(shopTools.GetCategoriesAsync)
-                ]
-            );
-        });
-
+        services.AddSingleton<IAgentResponder, AgentResponder>();
         services.AddScoped<AgentService>();
 
         services.AddScoped<IAgentMessageRepository, AgentMessageRepository>();
